@@ -30,7 +30,14 @@ Future<void> _chooseFile(WidgetTester tester) async {
     fixture.app(const ImportDataScreen(), systemText: 1.3),
   );
   await tester.pumpAndSettle();
-  await tester.tap(find.text('Choose file'));
+  final chooseButton = find.text('Choose file');
+  await tester.scrollUntilVisible(
+    chooseButton,
+    200,
+    scrollable: find.byType(Scrollable).first,
+  );
+  await tester.pumpAndSettle();
+  await tester.tap(chooseButton);
   await tester.pumpAndSettle();
 }
 
@@ -60,7 +67,18 @@ void main() {
             requests.single.url.queryParameters['source'],
             'money_manager',
           );
+          final listScroll = find.byType(Scrollable).first;
+          await tester.scrollUntilVisible(
+            find.text('Expenses to import'),
+            200,
+            scrollable: listScroll,
+          );
           expect(find.text('Expenses to import'), findsOneWidget);
+          await tester.scrollUntilVisible(
+            find.textContaining('Sample expense'),
+            200,
+            scrollable: listScroll,
+          );
           expect(find.textContaining('Sample expense'), findsOneWidget);
           expect(find.text('Already imported'), findsOneWidget);
           expect(appDataRevision.value, initialRevision);
@@ -78,6 +96,11 @@ void main() {
           expect(
             sent['utc_offset_minutes'],
             DateTime(2026, 6, 18, 12).timeZoneOffset.inMinutes,
+          );
+          await tester.scrollUntilVisible(
+            find.text('Imported expenses'),
+            200,
+            scrollable: listScroll,
           );
           expect(find.text('Imported expenses'), findsOneWidget);
           expect(appDataRevision.value, initialRevision + 1);
@@ -127,6 +150,11 @@ void main() {
         await tester.pumpAndSettle();
         expect(requests.single.url.path, '/v1/data/import');
         expect(jsonDecode(requests.single.body), payload);
+        await tester.scrollUntilVisible(
+          find.text('Data imported successfully.'),
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
         expect(find.text('Data imported successfully.'), findsOneWidget);
         expect(appDataRevision.value, initialRevision + 1);
       },
@@ -173,14 +201,30 @@ void main() {
             requests.single.url.queryParameters.containsKey('auto_categorize'),
             isFalse,
           );
+          final listScroll = find.byType(Scrollable).first;
+          await tester.scrollUntilVisible(
+            find.text('Revolut CSV'),
+            200,
+            scrollable: listScroll,
+          );
           expect(find.text('Revolut CSV'), findsOneWidget);
+          await tester.scrollUntilVisible(
+            find.text('Uncategorized expenses'),
+            200,
+            scrollable: listScroll,
+          );
           expect(find.text('Uncategorized expenses'), findsOneWidget);
 
           // Enable AI categorization toggle -> re-runs preview with auto_categorize=true.
           final toggle = find.byKey(
             const ValueKey('data-import-ai-categorize-toggle'),
           );
-          await tester.ensureVisible(toggle);
+          await tester.scrollUntilVisible(
+            toggle,
+            -200,
+            scrollable: listScroll,
+          );
+          await tester.pumpAndSettle();
           await tester.tap(toggle);
           await tester.pumpAndSettle();
 
@@ -189,7 +233,17 @@ void main() {
             requests.last.url.queryParameters['auto_categorize'],
             'true',
           );
+          await tester.scrollUntilVisible(
+            find.text('Categorized with AI'),
+            200,
+            scrollable: listScroll,
+          );
           expect(find.text('Categorized with AI'), findsOneWidget);
+          await tester.scrollUntilVisible(
+            find.textContaining('Food'),
+            200,
+            scrollable: listScroll,
+          );
           expect(find.textContaining('Food'), findsOneWidget);
 
           // Confirm import.
@@ -286,12 +340,23 @@ void main() {
               requests.single.url.queryParameters['source'],
               testCase.source,
             );
+            final listScroll = find.byType(Scrollable).first;
+            await tester.scrollUntilVisible(
+              find.text(testCase.badge),
+              200,
+              scrollable: listScroll,
+            );
             expect(find.text(testCase.badge), findsAtLeastNWidgets(1));
 
             final toggle = find.byKey(
               const ValueKey('data-import-ai-categorize-toggle'),
             );
-            await tester.ensureVisible(toggle);
+            await tester.scrollUntilVisible(
+              toggle,
+              -200,
+              scrollable: listScroll,
+            );
+            await tester.pumpAndSettle();
             await tester.tap(toggle);
             await tester.pumpAndSettle();
 

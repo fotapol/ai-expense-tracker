@@ -377,11 +377,18 @@ class _ImportDataScreenState extends State<ImportDataScreen> {
     };
   }
 
-  Widget _count(String key, int value) => ListTile(
-    dense: true,
-    contentPadding: EdgeInsets.zero,
-    title: Text(context.tr(key)),
-    trailing: Text(MaterialLocalizations.of(context).formatDecimal(value)),
+  Widget _count(String key, int value) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 4),
+    child: Row(
+      children: [
+        Expanded(child: Text(context.tr(key))),
+        const SizedBox(width: 12),
+        Text(
+          MaterialLocalizations.of(context).formatDecimal(value),
+          style: const TextStyle(fontWeight: FontWeight.w700),
+        ),
+      ],
+    ),
   );
 
   Widget _preview(_SelectedImport selection) {
@@ -491,27 +498,75 @@ class _ImportDataScreenState extends State<ImportDataScreen> {
                     children: [
                       Text(context.tr('data_import_before_preview')),
                       const SizedBox(height: 8),
-                      for (final format in _ImportFormat.values)
-                        Text(
-                          '${format.displayName(context)} · ${format.extensionLabel}',
-                        ),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [
+                          for (final format in _ImportFormat.values)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: ShellStyles.surfaceAlt(context),
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(
+                                  color: ShellStyles.border(context),
+                                ),
+                              ),
+                              child: Text(
+                                '${format.displayName(context)} · ${format.extensionLabel}',
+                                style: TextStyle(
+                                  color: ShellStyles.textSecondary(context),
+                                  fontSize: 11.5,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
                       const SizedBox(height: 8),
                       Text(
                         context.tr('data_import_backup_processing'),
                         style: Theme.of(context).textTheme.bodySmall,
                       ),
-                      const SizedBox(height: 8),
-                      SwitchListTile.adaptive(
-                        key: const ValueKey('data-import-ai-categorize-toggle'),
-                        contentPadding: EdgeInsets.zero,
-                        value: _autoCategorize,
-                        onChanged: _busy ? null : _toggleAutoCategorize,
-                        title: Text(
-                          context.tr('data_import_ai_categorize_title'),
-                        ),
-                        subtitle: Text(
-                          context.tr('data_import_ai_categorize_subtitle'),
-                        ),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  context.tr('data_import_ai_categorize_title'),
+                                  style: TextStyle(
+                                    color: ShellStyles.textPrimary(context),
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  context.tr(
+                                    'data_import_ai_categorize_subtitle',
+                                  ),
+                                  style: TextStyle(
+                                    color: ShellStyles.textMuted(context),
+                                    fontSize: 11.5,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Switch.adaptive(
+                            key: const ValueKey(
+                              'data-import-ai-categorize-toggle',
+                            ),
+                            value: _autoCategorize,
+                            onChanged: _busy ? null : _toggleAutoCategorize,
+                          ),
+                        ],
                       ),
                       const SizedBox(height: 12),
                       OutlinedButton.icon(
