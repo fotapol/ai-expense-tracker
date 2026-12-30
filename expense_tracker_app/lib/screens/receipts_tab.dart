@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../core/app_navigation.dart';
 import '../core/auto_refresh_state_mixin.dart';
 import '../core/api_client.dart';
 import '../core/category_style.dart';
@@ -120,9 +122,16 @@ class _ReceiptsTabState extends State<ReceiptsTab>
     super.initState();
     _reviewOnly = widget.initialReviewOnly;
     _selectedPeriod = widget.initialPeriod ?? PeriodFilter.allTime;
+    appDataRevision.addListener(_handleAppDataChanged);
     _loadPreferredCurrency();
     _loadCategories();
     _fetchTransactions();
+  }
+
+  void _handleAppDataChanged() {
+    if (!mounted) return;
+    unawaited(_loadCategories());
+    unawaited(_fetchTransactions(showLoader: false));
   }
 
   Future<void> _loadPreferredCurrency() async {
@@ -1615,6 +1624,7 @@ class _ReceiptsTabState extends State<ReceiptsTab>
 
   @override
   void dispose() {
+    appDataRevision.removeListener(_handleAppDataChanged);
     _searchController.dispose();
     super.dispose();
   }

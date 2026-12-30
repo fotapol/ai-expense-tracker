@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:expense_tracker_app/core/app_navigation.dart';
 import 'package:expense_tracker_app/screens/import_data_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -49,6 +50,7 @@ void main() {
         'amount': '24.50',
       };
       final requests = <http.Request>[];
+      final initialRevision = appDataRevision.value;
       await http.runWithClient(
         () async {
           await _chooseFile(tester);
@@ -61,6 +63,7 @@ void main() {
           expect(find.text('Expenses to import'), findsOneWidget);
           expect(find.textContaining('Sample expense'), findsOneWidget);
           expect(find.text('Already imported'), findsOneWidget);
+          expect(appDataRevision.value, initialRevision);
           final confirm = find.widgetWithText(FilledButton, 'Import Data');
           await tester.ensureVisible(confirm);
           await tester.tap(confirm);
@@ -77,6 +80,7 @@ void main() {
             DateTime(2026, 6, 18, 12).timeZoneOffset.inMinutes,
           );
           expect(find.text('Imported expenses'), findsOneWidget);
+          expect(appDataRevision.value, initialRevision + 1);
           expect(tester.takeException(), isNull);
         },
         () => MockClient((request) async {
@@ -112,6 +116,7 @@ void main() {
       Uint8List.fromList(utf8.encode(jsonEncode(payload))),
     );
     final requests = <http.Request>[];
+    final initialRevision = appDataRevision.value;
     await http.runWithClient(
       () async {
         await _chooseFile(tester);
@@ -123,6 +128,7 @@ void main() {
         expect(requests.single.url.path, '/v1/data/import');
         expect(jsonDecode(requests.single.body), payload);
         expect(find.text('Data imported successfully.'), findsOneWidget);
+        expect(appDataRevision.value, initialRevision + 1);
       },
       () => MockClient((request) async {
         requests.add(request);

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
@@ -6,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/analytics_filters.dart';
 import '../core/api_client.dart';
+import '../core/app_navigation.dart';
 import '../core/auto_refresh_state_mixin.dart';
 import '../core/category_style.dart';
 import '../core/launch_error_copy.dart';
@@ -66,7 +68,19 @@ class _AnalyticsTabState extends State<AnalyticsTab>
   @override
   void initState() {
     super.initState();
+    appDataRevision.addListener(_handleAppDataChanged);
     _loadBreakdownMode();
+  }
+
+  @override
+  void dispose() {
+    appDataRevision.removeListener(_handleAppDataChanged);
+    super.dispose();
+  }
+
+  void _handleAppDataChanged() {
+    if (!mounted) return;
+    unawaited(_fetchSummary(showLoader: false));
   }
 
   @override

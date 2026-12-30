@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../core/api_client.dart';
+import '../core/app_navigation.dart';
 import '../core/launch_error_copy.dart';
 import '../core/localized_dates.dart';
 import '../core/redesign_system.dart';
@@ -210,6 +211,10 @@ class _ImportDataScreenState extends State<ImportDataScreen> {
       final result = selection.external
           ? await ApiClient.importExternalData(payload)
           : await ApiClient.importData(payload);
+      final shouldRefresh = !selection.external || (result['imported'] as int? ?? 0) > 0;
+      if (shouldRefresh) {
+        notifyAppDataChanged();
+      }
       if (!mounted) return;
       setState(() {
         _selection = null;
