@@ -3,15 +3,20 @@ part of '../api_client.dart';
 class DataTransferApiClient {
   static Future<Map<String, dynamic>> previewExternalImport(
     Uint8List file,
-    String source,
-  ) async {
+    String source, {
+    bool autoCategorize = false,
+  }) async {
     final token = await ApiClient._getToken();
     final uri = Uri.parse(
       '${ApiClient.apiBaseUrl}/v1/data/external-import/preview',
     );
+    final query = <String, String>{
+      'source': source,
+      if (autoCategorize) 'auto_categorize': 'true',
+    };
     final response = await http
         .post(
-          uri.replace(queryParameters: {'source': source}),
+          uri.replace(queryParameters: query),
           headers: {
             'Authorization': 'Bearer $token',
             'Content-Type': 'application/octet-stream',

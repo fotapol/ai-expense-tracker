@@ -18,13 +18,18 @@ const _maxFileBytes = 16 * 1024 * 1024;
 
 enum _ImportFormat {
   tracker('.json', 'AI Expense Tracker'),
-  moneyManager('.mmbackup', 'Money Manager (Orange Dog)', 'money_manager');
+  moneyManager('.mmbackup', 'Money Manager (Orange Dog)', 'money_manager'),
+  csv('.csv', null, 'csv');
 
-  const _ImportFormat(this.extension, this.name, [this.source]);
+  const _ImportFormat(this.extension, this.fixedName, [this.source]);
 
   final String extension;
-  final String name;
+  final String? fixedName;
   final String? source;
+
+  String displayName(BuildContext context) {
+    return fixedName ?? context.tr('data_import_format_csv');
+  }
 
   static _ImportFormat? forFile(String filename) {
     final lower = filename.toLowerCase();
@@ -41,8 +46,12 @@ class _SelectedImport {
     required this.payload,
     required this.expenseCount,
     this.external = false,
+    this.source,
+    this.detectedFormat,
     this.alreadyImported = 0,
     this.skipped = 0,
+    this.aiCategorizedCount = 0,
+    this.uncategorizedCount = 0,
     this.totals = const {},
     this.samples = const [],
   });
@@ -51,8 +60,12 @@ class _SelectedImport {
   final Map<String, dynamic> payload;
   final int expenseCount;
   final bool external;
+  final String? source;
+  final String? detectedFormat;
   final int alreadyImported;
   final int skipped;
+  final int aiCategorizedCount;
+  final int uncategorizedCount;
   final Map<String, dynamic> totals;
   final List<dynamic> samples;
 
@@ -101,6 +114,10 @@ class _ImportDataScreenState extends State<ImportDataScreen> {
   Map<String, dynamic>? _result;
   String? _error;
   bool _busy = false;
+  bool _autoCategorize = false;
+  Uint8List? _lastExternalBytes;
+  String? _lastExternalName;
+  String? _lastExternalSource;
 
   Future<Uint8List> _readFile(PlatformFile file) async {
     if (file.size > _maxFileBytes) throw const ExternalImportException(413);
@@ -125,6 +142,59 @@ class _ImportDataScreenState extends State<ImportDataScreen> {
     }
   }
 
+  Future<_SelectedImport> _loadExternalPreview({
+    required Uint8List bytes,
+    required String fileName,
+    required String source,
+  }) async {
+    final preview = await ApiClient.previewExternalImport(
+      bytes,
+      source,
+      autoCategorize: source == 'csv' && _autoCategorize,
+    );
+    final plan = preview['plan'] as Map<String, dynamic>;
+    return _SelectedImport(
+      name: fileName,
+      payload: plan,
+      external: true,
+      source: source,
+      detectedFormat: preview['detected_format'] as String?,
+      expenseCount: (plan['expenses'] as List).length,
+      alreadyImported: preview['already_imported'] as int,
+      skipped: preview['skipped'] as int,
+      aiCategorizedCount: (preview['ai_categorized_count'] as int?) ?? 0,
+      uncategorizedCount: (preview['uncategorized_count'] as int?) ?? 0,
+      totals: preview['totals'] as Map<String, dynamic>,
+      samples: preview['samples'] as List<dynamic>,
+    );
+  }
+
+  Future<void> _toggleAutoCategorize(bool value) async {
+    setState(() => _autoCategorize = value);
+    final bytes = _lastExternalBytes;
+    final name = _lastExternalName;
+    final source = _lastExternalSource;
+    if (bytes == null || name == null || source != 'csv' || _selection == null) {
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final selection = await _loadExternalPreview(
+        bytes: bytes,
+        fileName: name,
+        source: source,
+      );
+      if (mounted) setState(() => _selection = selection);
+    } catch (error) {
+      if (mounted) setState(() => _error = _errorMessage(error, preview: true));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _pickFile() async {
     setState(() {
       _busy = true;
@@ -140,6 +210,9 @@ class _ImportDataScreenState extends State<ImportDataScreen> {
       setState(() {
         _selection = null;
         _result = null;
+        _lastExternalBytes = null;
+        _lastExternalName = null;
+        _lastExternalSource = null;
       });
       final file = picked.files.single;
       final format = _ImportFormat.forFile(file.name);
@@ -150,17 +223,13 @@ class _ImportDataScreenState extends State<ImportDataScreen> {
       final source = format.source;
       final _SelectedImport selection;
       if (source != null) {
-        final preview = await ApiClient.previewExternalImport(bytes, source);
-        final plan = preview['plan'] as Map<String, dynamic>;
-        selection = _SelectedImport(
-          name: file.name,
-          payload: plan,
-          external: true,
-          expenseCount: (plan['expenses'] as List).length,
-          alreadyImported: preview['already_imported'] as int,
-          skipped: preview['skipped'] as int,
-          totals: preview['totals'] as Map<String, dynamic>,
-          samples: preview['samples'] as List<dynamic>,
+        _lastExternalBytes = bytes;
+        _lastExternalName = file.name;
+        _lastExternalSource = source;
+        selection = await _loadExternalPreview(
+          bytes: bytes,
+          fileName: file.name,
+          source: source,
         );
       } else {
         final text = utf8.decode(bytes, allowMalformed: true);
@@ -218,6 +287,9 @@ class _ImportDataScreenState extends State<ImportDataScreen> {
       if (!mounted) return;
       setState(() {
         _selection = null;
+        _lastExternalBytes = null;
+        _lastExternalName = null;
+        _lastExternalSource = null;
         _result = result;
       });
     } catch (error) {
@@ -237,6 +309,17 @@ class _ImportDataScreenState extends State<ImportDataScreen> {
     ).format(value);
   }
 
+  String? _formatBadgeLabel(String? detectedFormat) {
+    return switch (detectedFormat) {
+      'revolut' => 'Revolut CSV',
+      'wise' => 'Wise CSV',
+      'n26' => 'N26 CSV',
+      'monzo' => 'Monzo CSV',
+      'generic_csv' => context.tr('data_import_format_csv'),
+      _ => null,
+    };
+  }
+
   Widget _count(String key, int value) => ListTile(
     dense: true,
     contentPadding: EdgeInsets.zero,
@@ -246,15 +329,56 @@ class _ImportDataScreenState extends State<ImportDataScreen> {
 
   Widget _preview(_SelectedImport selection) {
     final theme = Theme.of(context);
+    final formatBadge = selection.source == 'csv'
+        ? _formatBadgeLabel(selection.detectedFormat)
+        : null;
+    final accentTone = ShellStyles.accentTone(context);
     return SettingsDetailCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(selection.name, style: theme.textTheme.titleMedium),
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(selection.name, style: theme.textTheme.titleMedium),
+              if (formatBadge != null)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: accentTone.container,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: accentTone.border),
+                  ),
+                  child: Text(
+                    formatBadge,
+                    style: TextStyle(
+                      color: accentTone.foreground,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+            ],
+          ),
           _count('data_import_new_count', selection.newExpenses),
           if (selection.external) ...[
             _count('data_import_prev_count', selection.alreadyImported),
             _count('data_import_ignored_count', selection.skipped),
+            if (selection.aiCategorizedCount > 0)
+              _count(
+                'data_import_ai_categorized_count',
+                selection.aiCategorizedCount,
+              ),
+            if (selection.source == 'csv' && selection.uncategorizedCount > 0)
+              _count(
+                'data_import_uncategorized_count',
+                selection.uncategorizedCount,
+              ),
             Text(
               context.tr('data_import_expenses_only'),
               style: theme.textTheme.bodySmall,
@@ -310,13 +434,28 @@ class _ImportDataScreenState extends State<ImportDataScreen> {
                       Text(context.tr('data_import_before_preview')),
                       const SizedBox(height: 8),
                       for (final format in _ImportFormat.values)
-                        Text('${format.name} · ${format.extension}'),
+                        Text(
+                          '${format.displayName(context)} · ${format.extension}',
+                        ),
                       const SizedBox(height: 8),
                       Text(
                         context.tr('data_import_backup_processing'),
                         style: Theme.of(context).textTheme.bodySmall,
                       ),
-                      const SizedBox(height: 16),
+                      const SizedBox(height: 8),
+                      SwitchListTile.adaptive(
+                        key: const ValueKey('data-import-ai-categorize-toggle'),
+                        contentPadding: EdgeInsets.zero,
+                        value: _autoCategorize,
+                        onChanged: _busy ? null : _toggleAutoCategorize,
+                        title: Text(
+                          context.tr('data_import_ai_categorize_title'),
+                        ),
+                        subtitle: Text(
+                          context.tr('data_import_ai_categorize_subtitle'),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
                       OutlinedButton.icon(
                         onPressed: _busy ? null : _pickFile,
                         icon: const Icon(AppIcons.importData),
