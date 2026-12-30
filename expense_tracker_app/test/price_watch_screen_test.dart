@@ -249,16 +249,22 @@ void main() {
             await tester.pumpWidget(fixture.app(const PriceWatchScreen()));
             await tester.pumpAndSettle();
 
+            final overviewScroll = find.byType(Scrollable).first;
+
             expect(find.text('Price Watch'), findsOneWidget);
             expect(find.text('Total discount savings'), findsOneWidget);
             expect(find.text('Top savings by store'), findsOneWidget);
-            expect(find.text('Whole Milk 1L'), findsWidgets);
 
-            // Switch movers chip to price drops.
+            // Scroll to movers section and switch chip to price drops.
             final dropsChip = find.byKey(
               const ValueKey('price-watch-movers-drops'),
             );
-            await tester.ensureVisible(dropsChip);
+            await tester.scrollUntilVisible(
+              dropsChip,
+              250,
+              scrollable: overviewScroll,
+            );
+            await tester.pumpAndSettle();
             await tester.tap(dropsChip);
             await tester.pumpAndSettle();
             expect(find.text('Espresso Beans 500g'), findsWidgets);
@@ -267,7 +273,12 @@ void main() {
             final repeatedChip = find.byKey(
               const ValueKey('price-watch-chip-repeated'),
             );
-            await tester.ensureVisible(repeatedChip);
+            await tester.scrollUntilVisible(
+              repeatedChip,
+              250,
+              scrollable: overviewScroll,
+            );
+            await tester.pumpAndSettle();
             await tester.tap(repeatedChip);
             await tester.pumpAndSettle();
             expect(
@@ -279,14 +290,41 @@ void main() {
             final itemCard = find.byKey(
               const ValueKey('price-watch-item-whole-milk-1l'),
             );
-            await tester.ensureVisible(itemCard);
+            await tester.scrollUntilVisible(
+              itemCard,
+              250,
+              scrollable: overviewScroll,
+            );
+            await tester.pumpAndSettle();
+            expect(find.text('Whole Milk 1L'), findsWidgets);
             await tester.tap(itemCard);
             await tester.pumpAndSettle();
 
             expect(find.byType(PriceWatchItemDetailScreen), findsOneWidget);
+            final detailScroll = find.descendant(
+              of: find.byType(PriceWatchItemDetailScreen),
+              matching: find.byType(Scrollable),
+            );
+            await tester.scrollUntilVisible(
+              find.text('Unit price trend'),
+              250,
+              scrollable: detailScroll,
+            );
             expect(find.text('Unit price trend'), findsOneWidget);
+
+            await tester.scrollUntilVisible(
+              find.text('Store comparison'),
+              250,
+              scrollable: detailScroll,
+            );
             expect(find.text('Store comparison'), findsOneWidget);
             expect(find.text('Cheapest'), findsOneWidget);
+
+            await tester.scrollUntilVisible(
+              find.text('Purchase history'),
+              250,
+              scrollable: detailScroll,
+            );
             expect(find.text('Purchase history'), findsOneWidget);
             expect(tester.takeException(), isNull);
           },
