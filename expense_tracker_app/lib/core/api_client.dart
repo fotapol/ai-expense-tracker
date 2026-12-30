@@ -16,6 +16,7 @@ part 'api_clients/feature_requests_api_client.dart';
 part 'api_clients/item_translations_api_client.dart';
 part 'api_clients/labels_api_client.dart';
 part 'api_clients/planning_api_client.dart';
+part 'api_clients/price_watch_api_client.dart';
 part 'api_clients/receipts_api_client.dart';
 part 'api_clients/taxonomy_api_client.dart';
 part 'api_clients/transactions_api_client.dart';
@@ -621,4 +622,50 @@ class ApiClient {
 
   static Future<Map<String, dynamic>> exportData() =>
       DataTransferApiClient.exportData();
+
+  static Future<Map<String, dynamic>> getPriceWatchOverview({
+    DateTime? fromDate,
+    DateTime? toDate,
+    List<String>? categoryIds,
+    List<String>? subcategoryIds,
+    List<String>? labelIds,
+    String? targetCurrency,
+    String? search,
+    int minPurchases = 1,
+    bool discountedOnly = false,
+    String sortBy = 'purchases_desc',
+    int limit = 50,
+    int offset = 0,
+  }) => PriceWatchApiClient.getOverview(
+    fromDate: fromDate,
+    toDate: toDate,
+    categoryIds: categoryIds,
+    subcategoryIds: subcategoryIds,
+    labelIds: labelIds,
+    targetCurrency: targetCurrency,
+    search: search,
+    minPurchases: minPurchases,
+    discountedOnly: discountedOnly,
+    sortBy: sortBy,
+    limit: limit,
+    offset: offset,
+  );
+
+  static Future<Map<String, dynamic>> getPriceWatchItemDetail({
+    required String itemKey,
+    DateTime? fromDate,
+    DateTime? toDate,
+    List<String>? categoryIds,
+    List<String>? subcategoryIds,
+    List<String>? labelIds,
+    String? targetCurrency,
+  }) => PriceWatchApiClient.getItemDetail(
+    itemKey: itemKey,
+    fromDate: fromDate,
+    toDate: toDate,
+    categoryIds: categoryIds,
+    subcategoryIds: subcategoryIds,
+    labelIds: labelIds,
+    targetCurrency: targetCurrency,
+  );
 }
