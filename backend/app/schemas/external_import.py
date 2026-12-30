@@ -14,6 +14,7 @@ MAX_IMPORT_FILE_BYTES = 16 * 1024 * 1024
 
 class ImportSource(StrEnum):
     MONEY_MANAGER = "money_manager"
+    CSV = "csv"
 
 
 class ImportCategory(SchemaBase):
@@ -57,6 +58,9 @@ class ExternalImportPreview(SchemaBase):
     skipped: int
     totals: dict[str, Decimal]
     samples: list[ImportExpense]
+    detected_format: str | None = None
+    ai_categorized_count: int = 0
+    uncategorized_count: int = 0
 
 
 class ExternalImportResult(SchemaBase):

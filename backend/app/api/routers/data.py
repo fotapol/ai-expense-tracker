@@ -32,6 +32,10 @@ from app.schemas.external_import import (
 )
 from app.services.billing.entitlements import user_has_feature
 from app.services.billing.features import PREMIUM_EXPORTS
+from app.services.data_import.ai_categorizer import (
+    apply_ai_categorization,
+    load_active_transaction_categories,
+)
 from app.services.data_import.external import (
     preview_external_import,
     read_external_import,
@@ -129,8 +133,12 @@ async def export_data(
                 unit=item.unit,
                 unit_price=float(item.unit_price) if item.unit_price is not None else None,
                 amount=float(item.amount),
-                amount_before_discount=float(item.amount_before_discount) if item.amount_before_discount is not None else None,
-                discount_amount=float(item.discount_amount) if item.discount_amount is not None else None,
+                amount_before_discount=float(item.amount_before_discount)
+                if item.amount_before_discount is not None
+                else None,
+                discount_amount=float(item.discount_amount)
+                if item.discount_amount is not None
+                else None,
                 is_adjustment=bool(item.is_adjustment),
                 category_id=item.category_id,
             )
@@ -163,23 +171,52 @@ async def preview_backup(
     request: Request,
     response: Response,
     source: ImportSource,
+    auto_categorize: bool = False,
     session: Session = Depends(get_session),  # noqa: B008
     current_user: User = Depends(get_current_user),  # noqa: B008
 ):
-    """Read a supported backup without writing any account data."""
+    """Read a supported backup or CSV without writing any account data."""
     data = bytearray()
     async for chunk in request.stream():
         if len(data) + len(chunk) > MAX_IMPORT_FILE_BYTES:
             raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, "external_import_too_large")
         data.extend(chunk)
     try:
-        plan, skipped = await run_in_threadpool(read_external_import, source, bytes(data))
+        plan, skipped, detected_format = await run_in_threadpool(
+            read_external_import,
+            source,
+            bytes(data),
+            default_currency=current_user.default_currency,
+        )
     except BackupLimitError as error:
-        raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, "external_import_too_large") from error
+        raise HTTPException(
+            status.HTTP_413_CONTENT_TOO_LARGE, "external_import_too_large"
+        ) from error
     except BackupReadError as error:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "external_import_invalid") from error
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, "external_import_invalid"
+        ) from error
+
+    ai_categorized_count = 0
+    if auto_categorize:
+        categories = load_active_transaction_categories(session, current_user.id)
+        category_names_by_code = {code: cat.name for code, cat in categories.items()}
+        if category_names_by_code:
+            plan, ai_categorized_count = await run_in_threadpool(
+                apply_ai_categorization,
+                plan=plan,
+                category_names_by_code=category_names_by_code,
+            )
+
     response.headers["Cache-Control"] = "no-store"
-    return preview_external_import(session, current_user.id, plan, skipped)
+    return preview_external_import(
+        session,
+        current_user.id,
+        plan,
+        skipped,
+        detected_format=detected_format,
+        ai_categorized_count=ai_categorized_count,
+    )
 
 
 @router.post(
@@ -227,9 +264,7 @@ async def import_data(
         category_owner_by_id: dict[uuid.UUID, uuid.UUID | None] = {}
         if payload_category_ids:
             for category_id, owner_id in session.exec(
-                select(Category.id, Category.user_id).where(
-                    Category.id.in_(payload_category_ids)
-                )
+                select(Category.id, Category.user_id).where(Category.id.in_(payload_category_ids))
             ).all():
                 category_owner_by_id[category_id] = owner_id
 
@@ -251,9 +286,7 @@ async def import_data(
             ).all():
                 item_transaction_by_id[item_id] = transaction_id
 
-        user_categories = session.exec(
-            select(Category).where(Category.user_id == user_id)
-        ).all()
+        user_categories = session.exec(select(Category).where(Category.user_id == user_id)).all()
         user_category_by_scope_code = {
             (category.scope, category.code): category for category in user_categories
         }
@@ -373,10 +406,7 @@ async def import_data(
         # 5) Resolve category references used by transactions/items.
         referenced_external_category_ids: set[uuid.UUID] = set()
         for tx_data in payload.transactions:
-            if (
-                tx_data.category_id is not None
-                and tx_data.category_id not in category_id_map
-            ):
+            if tx_data.category_id is not None and tx_data.category_id not in category_id_map:
                 referenced_external_category_ids.add(tx_data.category_id)
             for item_data in tx_data.items:
                 if (
@@ -419,9 +449,7 @@ async def import_data(
             ).first()
 
             actual_merchant_name = tx_data.merchant_name or tx_data.title
-            resolved_tx_category_id = resolve_category_id(
-                tx_data.category_id, is_item=False
-            )
+            resolved_tx_category_id = resolve_category_id(tx_data.category_id, is_item=False)
 
             if existing_tx:
                 existing_tx.updated_at = dt.datetime.now(dt.UTC)
@@ -458,9 +486,7 @@ async def import_data(
                     line_no += 1
                 used_line_numbers.add(line_no)
 
-                resolved_item_category_id = resolve_category_id(
-                    item_data.category_id, is_item=True
-                )
+                resolved_item_category_id = resolve_category_id(item_data.category_id, is_item=True)
                 if resolved_item_category_id is None:
                     raise HTTPException(
                         status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
@@ -469,10 +495,7 @@ async def import_data(
 
                 target_item_id = item_data.id
                 existing_item_tx_id = item_transaction_by_id.get(item_data.id)
-                if (
-                    existing_item_tx_id is not None
-                    and existing_item_tx_id != target_transaction_id
-                ):
+                if existing_item_tx_id is not None and existing_item_tx_id != target_transaction_id:
                     target_item_id = uuid.uuid4()
 
                 while target_item_id in used_item_ids:

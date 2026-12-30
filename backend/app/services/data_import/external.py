@@ -18,12 +18,37 @@ from app.schemas.external_import import (
     ExternalImportPreview,
     ExternalImportResult,
     ImportCategory,
+    ImportExpense,
     ImportSource,
 )
+from app.services.data_import.csv_importer import read_csv_expenses
 from app.services.data_import.money_manager import BackupLimitError, read_money_manager_backup
 from app.services.taxonomy import get_user_disabled_category_ids
 
-_READERS = {ImportSource.MONEY_MANAGER: read_money_manager_backup}
+
+def _read_money_manager_adapter(
+    content: bytes,
+    *,
+    default_currency: str,
+) -> tuple[list[ImportCategory], list[ImportExpense], int, str]:
+    del default_currency
+    categories, expenses, skipped = read_money_manager_backup(content)
+    return categories, expenses, skipped, "money_manager"
+
+
+def _read_csv_adapter(
+    content: bytes,
+    *,
+    default_currency: str,
+) -> tuple[list[ImportCategory], list[ImportExpense], int, str]:
+    result = read_csv_expenses(content, default_currency=default_currency)
+    return result.categories, result.expenses, result.skipped, result.detected_format
+
+
+_READERS = {
+    ImportSource.MONEY_MANAGER: _read_money_manager_adapter,
+    ImportSource.CSV: _read_csv_adapter,
+}
 _NON_WORD_RE = re.compile(r"[^\w]+", re.UNICODE)
 
 # Curated aliases mapping common external-app category labels to built-in
@@ -99,13 +124,21 @@ def _normalize_category_key(value: str) -> str:
     return _NON_WORD_RE.sub("_", cleaned).strip("_")
 
 
-def read_external_import(source: ImportSource, content: bytes) -> tuple[ExternalImportPlan, int]:
-    categories, expenses, skipped = _READERS[source](content)
+def read_external_import(
+    source: ImportSource,
+    content: bytes,
+    *,
+    default_currency: str = "EUR",
+) -> tuple[ExternalImportPlan, int, str]:
+    categories, expenses, skipped, detected_format = _READERS[source](
+        content,
+        default_currency=default_currency,
+    )
     plan = ExternalImportPlan(source=source, categories=categories, expenses=expenses)
     # Leave room for the local UTC offsets the client adds before confirmation.
     if len(plan.model_dump_json().encode("utf-8")) + 4 * len(expenses) > MAX_IMPORT_FILE_BYTES:
         raise BackupLimitError
-    return plan, skipped
+    return plan, skipped, detected_format
 
 
 def _record_id(user_id: uuid.UUID, source: ImportSource, kind: str, uid: str) -> uuid.UUID:
@@ -233,6 +266,9 @@ def preview_external_import(
     user_id: uuid.UUID,
     plan: ExternalImportPlan,
     skipped: int,
+    *,
+    detected_format: str | None = None,
+    ai_categorized_count: int = 0,
 ) -> ExternalImportPreview:
     ids = _expense_ids(user_id, plan)
     existing = _known_expenses(session, user_id, ids)
@@ -244,6 +280,7 @@ def preview_external_import(
     totals = defaultdict(Decimal)
     for expense in new_expenses:
         totals[expense.currency] += expense.amount
+    uncategorized_count = sum(1 for expense in new_expenses if expense.category_uid is None)
 
     return ExternalImportPreview(
         plan=plan,
@@ -251,6 +288,9 @@ def preview_external_import(
         skipped=skipped,
         totals=dict(sorted(totals.items())),
         samples=new_expenses[:5],
+        detected_format=detected_format,
+        ai_categorized_count=ai_categorized_count,
+        uncategorized_count=uncategorized_count,
     )
 
 
