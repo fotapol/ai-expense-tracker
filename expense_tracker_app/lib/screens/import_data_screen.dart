@@ -17,26 +17,73 @@ import 'settings_detail_scaffold.dart';
 const _maxFileBytes = 16 * 1024 * 1024;
 
 enum _ImportFormat {
-  tracker('.json', 'AI Expense Tracker'),
-  moneyManager('.mmbackup', 'Money Manager (Orange Dog)', 'money_manager'),
-  csv('.csv', null, 'csv');
+  tracker(['.json'], fixedName: 'AI Expense Tracker'),
+  moneyManager(
+    ['.mmbackup'],
+    fixedName: 'Money Manager (Orange Dog)',
+    source: 'money_manager',
+  ),
+  csv(
+    ['.csv'],
+    l10nKey: 'data_import_format_csv',
+    source: 'csv',
+    supportsAiCategorize: true,
+  ),
+  excel(
+    ['.xlsx'],
+    l10nKey: 'data_import_format_xlsx',
+    source: 'xlsx',
+    supportsAiCategorize: true,
+  ),
+  ofx(
+    ['.ofx', '.qfx'],
+    l10nKey: 'data_import_format_ofx',
+    source: 'ofx',
+    supportsAiCategorize: true,
+  ),
+  pdf(
+    ['.pdf'],
+    l10nKey: 'data_import_format_pdf',
+    source: 'pdf',
+    supportsAiCategorize: true,
+  );
 
-  const _ImportFormat(this.extension, this.fixedName, [this.source]);
+  const _ImportFormat(
+    this.extensions, {
+    this.fixedName,
+    this.l10nKey,
+    this.source,
+    this.supportsAiCategorize = false,
+  });
 
-  final String extension;
+  final List<String> extensions;
   final String? fixedName;
+  final String? l10nKey;
   final String? source;
+  final bool supportsAiCategorize;
+
+  String get extensionLabel => extensions.join(', ');
 
   String displayName(BuildContext context) {
-    return fixedName ?? context.tr('data_import_format_csv');
+    return fixedName ?? context.tr(l10nKey!);
   }
 
   static _ImportFormat? forFile(String filename) {
     final lower = filename.toLowerCase();
     for (final format in values) {
-      if (lower.endsWith(format.extension)) return format;
+      for (final ext in format.extensions) {
+        if (lower.endsWith(ext)) return format;
+      }
     }
     return null;
+  }
+
+  static bool supportsAiForSource(String? source) {
+    if (source == null) return false;
+    for (final format in values) {
+      if (format.source == source) return format.supportsAiCategorize;
+    }
+    return false;
   }
 }
 
@@ -150,7 +197,8 @@ class _ImportDataScreenState extends State<ImportDataScreen> {
     final preview = await ApiClient.previewExternalImport(
       bytes,
       source,
-      autoCategorize: source == 'csv' && _autoCategorize,
+      autoCategorize:
+          _ImportFormat.supportsAiForSource(source) && _autoCategorize,
     );
     final plan = preview['plan'] as Map<String, dynamic>;
     return _SelectedImport(
@@ -174,9 +222,13 @@ class _ImportDataScreenState extends State<ImportDataScreen> {
     final bytes = _lastExternalBytes;
     final name = _lastExternalName;
     final source = _lastExternalSource;
-    if (bytes == null || name == null || source != 'csv' || _selection == null) {
+    if (bytes == null ||
+        name == null ||
+        !_ImportFormat.supportsAiForSource(source) ||
+        _selection == null) {
       return;
     }
+    final activeSource = source!;
     setState(() {
       _busy = true;
       _error = null;
@@ -185,7 +237,7 @@ class _ImportDataScreenState extends State<ImportDataScreen> {
       final selection = await _loadExternalPreview(
         bytes: bytes,
         fileName: name,
-        source: source,
+        source: activeSource,
       );
       if (mounted) setState(() => _selection = selection);
     } catch (error) {
@@ -309,13 +361,18 @@ class _ImportDataScreenState extends State<ImportDataScreen> {
     ).format(value);
   }
 
-  String? _formatBadgeLabel(String? detectedFormat) {
+  String? _formatBadgeLabel(String? source, String? detectedFormat) {
+    final isExcel = source == 'xlsx';
     return switch (detectedFormat) {
-      'revolut' => 'Revolut CSV',
-      'wise' => 'Wise CSV',
-      'n26' => 'N26 CSV',
-      'monzo' => 'Monzo CSV',
+      'revolut' => isExcel ? 'Revolut Excel' : 'Revolut CSV',
+      'wise' => isExcel ? 'Wise Excel' : 'Wise CSV',
+      'n26' => isExcel ? 'N26 Excel' : 'N26 CSV',
+      'monzo' => isExcel ? 'Monzo Excel' : 'Monzo CSV',
       'generic_csv' => context.tr('data_import_format_csv'),
+      'excel_xlsx' => context.tr('data_import_format_xlsx'),
+      'ofx' => 'OFX',
+      'qfx' => 'QFX',
+      'pdf_statement' => context.tr('data_import_format_pdf'),
       _ => null,
     };
   }
@@ -329,8 +386,9 @@ class _ImportDataScreenState extends State<ImportDataScreen> {
 
   Widget _preview(_SelectedImport selection) {
     final theme = Theme.of(context);
-    final formatBadge = selection.source == 'csv'
-        ? _formatBadgeLabel(selection.detectedFormat)
+    final supportsAi = _ImportFormat.supportsAiForSource(selection.source);
+    final formatBadge = supportsAi
+        ? _formatBadgeLabel(selection.source, selection.detectedFormat)
         : null;
     final accentTone = ShellStyles.accentTone(context);
     return SettingsDetailCard(
@@ -374,7 +432,7 @@ class _ImportDataScreenState extends State<ImportDataScreen> {
                 'data_import_ai_categorized_count',
                 selection.aiCategorizedCount,
               ),
-            if (selection.source == 'csv' && selection.uncategorizedCount > 0)
+            if (supportsAi && selection.uncategorizedCount > 0)
               _count(
                 'data_import_uncategorized_count',
                 selection.uncategorizedCount,
@@ -435,7 +493,7 @@ class _ImportDataScreenState extends State<ImportDataScreen> {
                       const SizedBox(height: 8),
                       for (final format in _ImportFormat.values)
                         Text(
-                          '${format.displayName(context)} · ${format.extension}',
+                          '${format.displayName(context)} · ${format.extensionLabel}',
                         ),
                       const SizedBox(height: 8),
                       Text(

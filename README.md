@@ -14,8 +14,9 @@ FastAPI and Google Gemini for receipt processing.
 - Use Analytics to see spending by category and compare periods.
 - Use **Tools → Export Data** and **Tools → Import Data** to transfer expense
   data using the app's JSON format. **Import Data** also accepts `.mmbackup`
-  files from Money Manager by Orange Dog and `.csv` bank or spreadsheet exports
-  (including Revolut, Wise, N26, Monzo, and generic CSV tables) with optional
+  files from Money Manager by Orange Dog, `.csv` and `.xlsx` (Excel) bank or
+  spreadsheet exports (including Revolut, Wise, N26, Monzo, and generic tables),
+  `.ofx`/`.qfx` bank statements, and `.pdf` bank statements with optional
   AI merchant categorization. Review the amounts and currencies before you
   confirm. The importer maps categories to existing built-in or custom
   categories, adds expenses with their dates, and skips records already

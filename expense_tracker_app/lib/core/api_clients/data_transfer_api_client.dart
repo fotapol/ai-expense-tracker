@@ -23,7 +23,7 @@ class DataTransferApiClient {
           },
           body: file,
         )
-        .timeout(const Duration(minutes: 1));
+        .timeout(const Duration(minutes: 2));
     return _readExternalResponse(response, 200);
   }
 
@@ -40,7 +40,7 @@ class DataTransferApiClient {
           },
           body: jsonEncode(plan),
         )
-        .timeout(const Duration(minutes: 1));
+        .timeout(const Duration(minutes: 2));
     return _readExternalResponse(response, 201);
   }
 
