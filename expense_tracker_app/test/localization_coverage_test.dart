@@ -84,6 +84,11 @@ void main() {
         'upload_status_preparing_scan_body',
         'transaction_review_receipt',
         'transaction_receipt_photo_title',
+        'data_import_format_csv',
+        'data_import_ai_categorize_title',
+        'data_import_ai_categorize_subtitle',
+        'data_import_ai_categorized_count',
+        'data_import_uncategorized_count',
       ];
 
       for (final locale in AppLocalizations.supportedLocales) {
@@ -122,6 +127,8 @@ void main() {
           'duplicates_title',
           'duplicates_keep_both',
           'duplicates_error',
+          'data_import_format_csv',
+          'data_import_ai_categorize_title',
         ];
 
         final english = AppLocalizations(const Locale('en'));

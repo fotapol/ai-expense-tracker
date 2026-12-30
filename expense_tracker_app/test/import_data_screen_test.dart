@@ -136,4 +136,106 @@ void main() {
       }),
     );
   });
+
+  testWidgets(
+    'CSV bank statement previews detected format and supports toggling AI categorization',
+    (tester) async {
+      final csvBytes = Uint8List.fromList(
+        utf8.encode(
+          'Date,Description,Amount,Currency\n2026-06-18,Lidl,-24.50,EUR\n',
+        ),
+      );
+      _pickFile('revolut_june.csv', csvBytes);
+      const expenseWithoutCategory = {
+        'uid': 'csv-1',
+        'day': '2026-06-18',
+        'currency': 'EUR',
+        'description': 'Lidl',
+        'amount': '24.50',
+      };
+      const expenseWithCategory = {
+        'uid': 'csv-1',
+        'day': '2026-06-18',
+        'currency': 'EUR',
+        'description': 'Lidl',
+        'amount': '24.50',
+        'category_uid': 'ai-cat-food',
+      };
+
+      final requests = <http.Request>[];
+      final initialRevision = appDataRevision.value;
+      await http.runWithClient(
+        () async {
+          await _chooseFile(tester);
+          expect(requests, hasLength(1));
+          expect(requests.single.url.queryParameters['source'], 'csv');
+          expect(
+            requests.single.url.queryParameters.containsKey('auto_categorize'),
+            isFalse,
+          );
+          expect(find.text('Revolut CSV'), findsOneWidget);
+          expect(find.text('Uncategorized expenses'), findsOneWidget);
+
+          // Enable AI categorization toggle -> re-runs preview with auto_categorize=true.
+          final toggle = find.byKey(
+            const ValueKey('data-import-ai-categorize-toggle'),
+          );
+          await tester.ensureVisible(toggle);
+          await tester.tap(toggle);
+          await tester.pumpAndSettle();
+
+          expect(requests, hasLength(2));
+          expect(
+            requests.last.url.queryParameters['auto_categorize'],
+            'true',
+          );
+          expect(find.text('Categorized with AI'), findsOneWidget);
+          expect(find.textContaining('Food'), findsOneWidget);
+
+          // Confirm import.
+          final confirm = find.widgetWithText(FilledButton, 'Import Data');
+          await tester.ensureVisible(confirm);
+          await tester.tap(confirm);
+          await tester.pumpAndSettle();
+
+          expect(requests, hasLength(3));
+          expect(requests.last.url.path, '/v1/data/external-import');
+          expect(appDataRevision.value, initialRevision + 1);
+          expect(tester.takeException(), isNull);
+        },
+        () => MockClient((request) async {
+          requests.add(request);
+          if (request.url.path.endsWith('/preview')) {
+            final useAi = request.url.queryParameters['auto_categorize'] == 'true';
+            return http.Response(
+              jsonEncode({
+                'plan': {
+                  'source': 'csv',
+                  'categories': useAi
+                      ? [
+                          {'uid': 'ai-cat-food', 'name': 'Food'},
+                        ]
+                      : [],
+                  'expenses': [
+                    useAi ? expenseWithCategory : expenseWithoutCategory,
+                  ],
+                },
+                'already_imported': 0,
+                'skipped': 0,
+                'detected_format': 'revolut',
+                'ai_categorized_count': useAi ? 1 : 0,
+                'uncategorized_count': useAi ? 0 : 1,
+                'totals': {'EUR': '24.50'},
+                'samples': [
+                  useAi ? expenseWithCategory : expenseWithoutCategory,
+                ],
+              }),
+              200,
+            );
+          }
+          return http.Response('{"imported":1,"already_imported":0}', 201);
+        }),
+      );
+    },
+  );
 }
