@@ -43,6 +43,7 @@ class _HomeTabState extends State<HomeTab>
   List<Map<String, dynamic>> _currentMonthTransactions = [];
   List<Map<String, dynamic>> _previousMonthTransactions = [];
   bool _isRefreshingHome = false;
+  bool _homeReloadPending = false;
   bool _hasPremiumAccess = false;
   int? _receiptUploadUsed;
   int? _receiptUploadRemaining;
@@ -59,6 +60,7 @@ class _HomeTabState extends State<HomeTab>
   void initState() {
     super.initState();
     appShellTabIndex.addListener(_handleRootTabChanged);
+    appDataRevision.addListener(_handleAppDataChanged);
     moneyFormatSettings.addListener(_handleDisplayPreferencesChanged);
     _loadHomeData();
   }
@@ -66,6 +68,7 @@ class _HomeTabState extends State<HomeTab>
   @override
   void dispose() {
     appShellTabIndex.removeListener(_handleRootTabChanged);
+    appDataRevision.removeListener(_handleAppDataChanged);
     moneyFormatSettings.removeListener(_handleDisplayPreferencesChanged);
     super.dispose();
   }
@@ -73,6 +76,11 @@ class _HomeTabState extends State<HomeTab>
   void _handleDisplayPreferencesChanged() {
     if (!mounted) return;
     setState(() {});
+  }
+
+  void _handleAppDataChanged() {
+    if (!mounted) return;
+    unawaited(_loadHomeData(showLoader: false));
   }
 
   void _handleRootTabChanged() {
@@ -91,7 +99,10 @@ class _HomeTabState extends State<HomeTab>
   }
 
   Future<void> _loadHomeData({bool showLoader = true}) async {
-    if (_isRefreshingHome) return;
+    if (_isRefreshingHome) {
+      _homeReloadPending = true;
+      return;
+    }
     _isRefreshingHome = true;
     if (!mounted) {
       _isRefreshingHome = false;
@@ -190,6 +201,10 @@ class _HomeTabState extends State<HomeTab>
       });
     } finally {
       _isRefreshingHome = false;
+      if (_homeReloadPending && mounted) {
+        _homeReloadPending = false;
+        unawaited(_loadHomeData(showLoader: false));
+      }
     }
   }
 
