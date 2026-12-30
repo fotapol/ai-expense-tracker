@@ -21,6 +21,7 @@ from app.api.routers import (
     item_translations,
     labels,
     planning,
+    price_watch,
     receipts,
     transactions,
     users,
@@ -165,6 +166,7 @@ app.include_router(data.router)
 app.include_router(feature_requests.router)
 app.include_router(feature_requests.internal_router)
 app.include_router(planning.router)
+app.include_router(price_watch.router)
 app.include_router(duplicates.router)
 if billing.should_include_dev_billing_router():
     app.include_router(billing.dev_router)

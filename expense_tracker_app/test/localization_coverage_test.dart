@@ -92,6 +92,14 @@ void main() {
         'data_import_ai_categorize_subtitle',
         'data_import_ai_categorized_count',
         'data_import_uncategorized_count',
+        'tools_price_watch',
+        'tools_price_watch_subtitle',
+        'price_watch_title',
+        'price_watch_savings_heading',
+        'price_watch_stores_title',
+        'price_watch_history_title',
+        'price_watch_cheapest_badge',
+        'price_watch_empty_title',
       ];
 
       for (final locale in AppLocalizations.supportedLocales) {
@@ -135,6 +143,10 @@ void main() {
           'data_import_format_ofx',
           'data_import_format_pdf',
           'data_import_ai_categorize_title',
+          'tools_price_watch',
+          'price_watch_savings_heading',
+          'price_watch_stores_title',
+          'price_watch_cheapest_badge',
         ];
 
         final english = AppLocalizations(const Locale('en'));

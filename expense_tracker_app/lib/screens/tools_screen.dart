@@ -13,6 +13,7 @@ import 'budget_calculator_screen.dart';
 import 'categories_screen.dart';
 import 'duplicate_finder_screen.dart';
 import 'labels_screen.dart';
+import 'price_watch_screen.dart';
 import 'receipt_manager_screen.dart';
 import 'receipt_upload_screen.dart';
 
@@ -130,6 +131,13 @@ class _ToolsScreenState extends State<ToolsScreen> {
             title: context.tr('tools_analytics'),
             subtitle: context.tr('tools_analytics_subtitle'),
             onTap: () => _open(context, const AnalyticsScreen()),
+          ),
+          _ToolTileData(
+            id: 'price_watch',
+            icon: AppIcons.chartLine,
+            title: context.tr('tools_price_watch'),
+            subtitle: context.tr('tools_price_watch_subtitle'),
+            onTap: () => _open(context, const PriceWatchScreen()),
           ),
           _ToolTileData(
             id: 'duplicates',
