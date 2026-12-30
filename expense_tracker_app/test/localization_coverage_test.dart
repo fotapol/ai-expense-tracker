@@ -85,6 +85,9 @@ void main() {
         'transaction_review_receipt',
         'transaction_receipt_photo_title',
         'data_import_format_csv',
+        'data_import_format_xlsx',
+        'data_import_format_ofx',
+        'data_import_format_pdf',
         'data_import_ai_categorize_title',
         'data_import_ai_categorize_subtitle',
         'data_import_ai_categorized_count',
@@ -128,6 +131,9 @@ void main() {
           'duplicates_keep_both',
           'duplicates_error',
           'data_import_format_csv',
+          'data_import_format_xlsx',
+          'data_import_format_ofx',
+          'data_import_format_pdf',
           'data_import_ai_categorize_title',
         ];
 

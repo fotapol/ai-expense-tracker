@@ -238,4 +238,102 @@ void main() {
       );
     },
   );
+
+  for (final testCase in const [
+    (
+      file: 'statement.xlsx',
+      source: 'xlsx',
+      detectedFormat: 'excel_xlsx',
+      badge: 'Excel spreadsheet',
+    ),
+    (
+      file: 'bank_export.ofx',
+      source: 'ofx',
+      detectedFormat: 'ofx',
+      badge: 'OFX',
+    ),
+    (
+      file: 'card_export.qfx',
+      source: 'ofx',
+      detectedFormat: 'qfx',
+      badge: 'QFX',
+    ),
+    (
+      file: 'june_statement.pdf',
+      source: 'pdf',
+      detectedFormat: 'pdf_statement',
+      badge: 'PDF bank statement',
+    ),
+  ]) {
+    testWidgets(
+      'routes ${testCase.file} to source=${testCase.source} and supports AI categorization',
+      (tester) async {
+        final rawBytes = Uint8List.fromList([1, 2, 3, 4]);
+        _pickFile(testCase.file, rawBytes);
+        const expense = {
+          'uid': 'ext-1',
+          'day': '2026-06-18',
+          'currency': 'EUR',
+          'description': 'Coffee House',
+          'amount': '5.50',
+        };
+        final requests = <http.Request>[];
+        await http.runWithClient(
+          () async {
+            await _chooseFile(tester);
+            expect(requests, hasLength(1));
+            expect(
+              requests.single.url.queryParameters['source'],
+              testCase.source,
+            );
+            expect(find.text(testCase.badge), findsAtLeastNWidgets(1));
+
+            final toggle = find.byKey(
+              const ValueKey('data-import-ai-categorize-toggle'),
+            );
+            await tester.ensureVisible(toggle);
+            await tester.tap(toggle);
+            await tester.pumpAndSettle();
+
+            expect(requests, hasLength(2));
+            expect(
+              requests.last.url.queryParameters['source'],
+              testCase.source,
+            );
+            expect(
+              requests.last.url.queryParameters['auto_categorize'],
+              'true',
+            );
+            expect(tester.takeException(), isNull);
+          },
+          () => MockClient((request) async {
+            requests.add(request);
+            final useAi =
+                request.url.queryParameters['auto_categorize'] == 'true';
+            return http.Response(
+              jsonEncode({
+                'plan': {
+                  'source': testCase.source,
+                  'categories': useAi
+                      ? [
+                          {'uid': 'ai-cat-food', 'name': 'Food'},
+                        ]
+                      : [],
+                  'expenses': [expense],
+                },
+                'already_imported': 0,
+                'skipped': 0,
+                'detected_format': testCase.detectedFormat,
+                'ai_categorized_count': useAi ? 1 : 0,
+                'uncategorized_count': useAi ? 0 : 1,
+                'totals': {'EUR': '5.50'},
+                'samples': [expense],
+              }),
+              200,
+            );
+          }),
+        );
+      },
+    );
+  }
 }
