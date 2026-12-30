@@ -1428,7 +1428,17 @@ class AppLocalizations {
       'month_short_12': 'Dec',
 
       'delete_reminder_name_confirm': 'Delete "{name}"?',
-    },
+
+      // CSV Import
+      'data_import_format_csv': 'CSV / Bank statement',
+      'data_import_format_xlsx': 'Excel spreadsheet',
+      'data_import_format_ofx': 'Bank statement (OFX/QFX)',
+      'data_import_format_pdf': 'PDF bank statement',
+      'data_import_ai_categorize_title': 'Auto-categorize imports with AI',
+      'data_import_ai_categorize_subtitle': 'Classify uncategorized bank rows using your existing categories',
+      'data_import_ai_categorized_count': 'Categorized with AI',
+      'data_import_uncategorized_count': 'Uncategorized expenses',
+        },
     'de': {
       'data_import_backup_processing':
           'Die App sendet Money-Manager-Sicherungen für die Vorschau an den Server.',
@@ -2855,7 +2865,17 @@ class AppLocalizations {
       'month_short_12': 'Dez',
 
       'delete_reminder_name_confirm': '„{name}“ löschen?',
-    },
+
+      // CSV Import
+      'data_import_format_csv': 'CSV / Kontoauszug',
+      'data_import_format_xlsx': 'Excel-Tabelle',
+      'data_import_format_ofx': 'Kontoauszug (OFX/QFX)',
+      'data_import_format_pdf': 'PDF-Kontoauszug',
+      'data_import_ai_categorize_title': 'Importe automatisch mit KI kategorisieren',
+      'data_import_ai_categorize_subtitle': 'Unkategorisierte Bankzeilen mit deinen bestehenden Kategorien zuordnen',
+      'data_import_ai_categorized_count': 'Mit KI kategorisiert',
+      'data_import_uncategorized_count': 'Unkategorisierte Ausgaben',
+        },
     'fr': {
       'data_import_backup_processing':
           'L’application envoie les sauvegardes Money Manager au serveur pour l’aperçu.',
@@ -4271,7 +4291,17 @@ class AppLocalizations {
       'month_short_12': 'déc.',
 
       'delete_reminder_name_confirm': 'Supprimer "{name}" ?',
-    },
+
+      // CSV Import
+      'data_import_format_csv': 'CSV / Relevé bancaire',
+      'data_import_format_xlsx': 'Feuille de calcul Excel',
+      'data_import_format_ofx': 'Relevé bancaire (OFX/QFX)',
+      'data_import_format_pdf': 'Relevé bancaire PDF',
+      'data_import_ai_categorize_title': 'Catégoriser les imports par IA',
+      'data_import_ai_categorize_subtitle': 'Classer les lignes bancaires sans catégorie avec vos catégories existantes',
+      'data_import_ai_categorized_count': 'Catégorisés par IA',
+      'data_import_uncategorized_count': 'Dépenses sans catégorie',
+        },
     'uk': {
       'data_import_backup_processing':
           'Застосунок надсилає резервні копії Money Manager на сервер для попереднього перегляду.',
@@ -5652,7 +5682,17 @@ class AppLocalizations {
       'month_short_12': 'груд.',
 
       'delete_reminder_name_confirm': 'Видалити "{name}"?',
-    },
+
+      // CSV Import
+      'data_import_format_csv': 'CSV / Банківська виписка',
+      'data_import_format_xlsx': 'Таблиця Excel',
+      'data_import_format_ofx': 'Банківська виписка (OFX/QFX)',
+      'data_import_format_pdf': 'Банківська виписка PDF',
+      'data_import_ai_categorize_title': 'Автокатегоризація імпорту за допомогою ШІ',
+      'data_import_ai_categorize_subtitle': 'Розподіляйте некатегоризовані рядки банку за вашими категоріями',
+      'data_import_ai_categorized_count': 'Категоризовано за допомогою ШІ',
+      'data_import_uncategorized_count': 'Витрати без категорії',
+        },
     'it': {
       'data_import_backup_processing':
           'L’app invia i backup di Money Manager al server per l’anteprima.',
@@ -7076,7 +7116,17 @@ class AppLocalizations {
       'month_short_12': 'dic',
 
       'delete_reminder_name_confirm': 'Eliminare "{name}"?',
-    },
+
+      // CSV Import
+      'data_import_format_csv': 'CSV / Estratto conto',
+      'data_import_format_xlsx': 'Foglio di calcolo Excel',
+      'data_import_format_ofx': 'Estratto conto (OFX/QFX)',
+      'data_import_format_pdf': 'Estratto conto PDF',
+      'data_import_ai_categorize_title': 'Categorizza importazioni con IA',
+      'data_import_ai_categorize_subtitle': 'Classifica le righe bancarie senza categoria usando le tue categorie esistenti',
+      'data_import_ai_categorized_count': 'Categorizzati con IA',
+      'data_import_uncategorized_count': 'Spese senza categoria',
+        },
     'pl': {
       'data_import_backup_processing':
           'Aplikacja przesyła kopie Money Manager na serwer, aby przygotować podgląd.',
@@ -8476,7 +8526,17 @@ class AppLocalizations {
       'month_short_12': 'gru',
 
       'delete_reminder_name_confirm': 'Usunąć "{name}"?',
-    },
+
+      // CSV Import
+      'data_import_format_csv': 'CSV / Wyciąg bankowy',
+      'data_import_format_xlsx': 'Arkusz kalkulacyjny Excel',
+      'data_import_format_ofx': 'Wyciąg bankowy (OFX/QFX)',
+      'data_import_format_pdf': 'Wyciąg bankowy PDF',
+      'data_import_ai_categorize_title': 'Automatyczna kategoryzacja importu przez AI',
+      'data_import_ai_categorize_subtitle': 'Przypisz wiersze bankowe bez kategorii do istniejących kategorii',
+      'data_import_ai_categorized_count': 'Skategoryzowane przez AI',
+      'data_import_uncategorized_count': 'Wydatki bez kategorii',
+        },
     'sr': {
       'data_import_backup_processing':
           'Aplikacija šalje kopije programa Money Manager serveru radi pregleda.',
@@ -9859,7 +9919,17 @@ class AppLocalizations {
       'month_short_12': 'dec',
 
       'delete_reminder_name_confirm': 'Obriši "{name}"?',
-    },
+
+      // CSV Import
+      'data_import_format_csv': 'CSV / Bankovni izvod',
+      'data_import_format_xlsx': 'Excel tabela',
+      'data_import_format_ofx': 'Bankovni izvod (OFX/QFX)',
+      'data_import_format_pdf': 'PDF bankovni izvod',
+      'data_import_ai_categorize_title': 'Automatska kategorizacija uvoza pomoću AI',
+      'data_import_ai_categorize_subtitle': 'Rasporedite nekategorisane bankovne stavke u postojeće kategorije',
+      'data_import_ai_categorized_count': 'Kategorisano pomoću AI',
+      'data_import_uncategorized_count': 'Nekategorisani troškovi',
+        },
     'ru': {
       'data_import_backup_processing':
           'Для предпросмотра приложение отправляет копию Money Manager на сервер.',
@@ -11246,7 +11316,17 @@ class AppLocalizations {
       'month_short_12': 'дек.',
 
       'delete_reminder_name_confirm': 'Удалить "{name}"?',
-    },
+
+      // CSV Import
+      'data_import_format_csv': 'CSV / Банковская выписка',
+      'data_import_format_xlsx': 'Таблица Excel',
+      'data_import_format_ofx': 'Банковская выписка (OFX/QFX)',
+      'data_import_format_pdf': 'Банковская выписка PDF',
+      'data_import_ai_categorize_title': 'Автокатегоризация импорта с помощью ИИ',
+      'data_import_ai_categorize_subtitle': 'Распределяйте банковские операции без категории по вашим категориям',
+      'data_import_ai_categorized_count': 'Категоризировано с помощью ИИ',
+      'data_import_uncategorized_count': 'Расходы без категории',
+        },
     'pt': {
       'data_import_backup_processing':
           'A aplicação envia as cópias do Money Manager para o servidor para gerar a pré-visualização.',
@@ -12656,7 +12736,17 @@ class AppLocalizations {
       'month_short_12': 'dez.',
 
       'delete_reminder_name_confirm': 'Eliminar "{name}"?',
-    },
+
+      // CSV Import
+      'data_import_format_csv': 'CSV / Extrato bancário',
+      'data_import_format_xlsx': 'Planilha do Excel',
+      'data_import_format_ofx': 'Extrato bancário (OFX/QFX)',
+      'data_import_format_pdf': 'Extrato bancário em PDF',
+      'data_import_ai_categorize_title': 'Categorizar importações com IA',
+      'data_import_ai_categorize_subtitle': 'Classifique lançamentos bancários sem categoria usando suas categorias existentes',
+      'data_import_ai_categorized_count': 'Categorizados com IA',
+      'data_import_uncategorized_count': 'Despesas sem categoria',
+        },
     'tr': {
       'data_import_backup_processing':
           'Uygulama, önizleme için Money Manager yedeklerini sunucuya gönderir.',
@@ -14035,7 +14125,17 @@ class AppLocalizations {
       'month_short_12': 'Ara',
 
       'delete_reminder_name_confirm': '"{name}" silinsin mi?',
-    },
+
+      // CSV Import
+      'data_import_format_csv': 'CSV / Banka ekstresi',
+      'data_import_format_xlsx': 'Excel çalışma tablosu',
+      'data_import_format_ofx': 'Banka ekstresi (OFX/QFX)',
+      'data_import_format_pdf': 'PDF banka ekstresi',
+      'data_import_ai_categorize_title': 'İçe aktarımları yapay zeka ile kategorize et',
+      'data_import_ai_categorize_subtitle': 'Kategorisiz banka satırlarını mevcut kategorilerinizle sınıflandırın',
+      'data_import_ai_categorized_count': 'Yapay zekâ ile kategorize edildi',
+      'data_import_uncategorized_count': 'Kategorisiz harcamalar',
+        },
     'nl': {
       'data_import_backup_processing':
           'De app stuurt Money Manager-back-ups naar de server voor het voorbeeld.',
@@ -15439,7 +15539,17 @@ class AppLocalizations {
       'month_short_12': 'dec',
 
       'delete_reminder_name_confirm': '"{name}" verwijderen?',
-    },
+
+      // CSV Import
+      'data_import_format_csv': 'CSV / Bankafschrift',
+      'data_import_format_xlsx': 'Excel-werkblad',
+      'data_import_format_ofx': 'Bankafschrift (OFX/QFX)',
+      'data_import_format_pdf': 'PDF-bankafschrift',
+      'data_import_ai_categorize_title': 'Imports automatisch categoriseren met AI',
+      'data_import_ai_categorize_subtitle': 'Deel ongecategoriseerde bankregels in bij je bestaande categorieën',
+      'data_import_ai_categorized_count': 'Gecategoriseerd met AI',
+      'data_import_uncategorized_count': 'Uitgaven zonder categorie',
+        },
     'sv': {
       'data_import_backup_processing':
           'Appen skickar Money Manager-säkerhetskopior till servern för förhandsvisning.',
@@ -16824,7 +16934,17 @@ class AppLocalizations {
       'month_short_12': 'dec.',
 
       'delete_reminder_name_confirm': 'Radera "{name}"?',
-    },
+
+      // CSV Import
+      'data_import_format_csv': 'CSV / Kontoutdrag',
+      'data_import_format_xlsx': 'Excel-kalkylblad',
+      'data_import_format_ofx': 'Kontoutdrag (OFX/QFX)',
+      'data_import_format_pdf': 'Kontoutdrag i PDF',
+      'data_import_ai_categorize_title': 'Kategorisera importer automatiskt med AI',
+      'data_import_ai_categorize_subtitle': 'Klassificera okategoriserade bankrader med dina befintliga kategorier',
+      'data_import_ai_categorized_count': 'Kategoriserade med AI',
+      'data_import_uncategorized_count': 'Okategoriserade utgifter',
+        },
     'cs': {
       'data_import_backup_processing':
           'Aplikace odesílá zálohy Money Manager na server, aby vytvořila náhled.',
@@ -18199,7 +18319,17 @@ class AppLocalizations {
       'month_short_12': 'pro',
 
       'delete_reminder_name_confirm': 'Smazat "{name}"?',
-    },
+
+      // CSV Import
+      'data_import_format_csv': 'CSV / Bankovní výpis',
+      'data_import_format_xlsx': 'Tabulka Excel',
+      'data_import_format_ofx': 'Bankovní výpis (OFX/QFX)',
+      'data_import_format_pdf': 'Bankovní výpis PDF',
+      'data_import_ai_categorize_title': 'Automaticky kategorizovat importy pomocí AI',
+      'data_import_ai_categorize_subtitle': 'Zařaďte nekategorizované bankovní řádky do svých stávajících kategorií',
+      'data_import_ai_categorized_count': 'Kategorizováno pomocí AI',
+      'data_import_uncategorized_count': 'Nekategorizované výdaje',
+        },
     'ro': {
       'data_import_backup_processing':
           'Aplicația trimite copiile Money Manager la server pentru previzualizare.',
@@ -19613,7 +19743,17 @@ class AppLocalizations {
       'month_short_12': 'dec.',
 
       'delete_reminder_name_confirm': 'Ștergeți "{name}"?',
-    },
+
+      // CSV Import
+      'data_import_format_csv': 'CSV / Extras bancar',
+      'data_import_format_xlsx': 'Foaie de calcul Excel',
+      'data_import_format_ofx': 'Extras de cont (OFX/QFX)',
+      'data_import_format_pdf': 'Extras de cont PDF',
+      'data_import_ai_categorize_title': 'Categorisire automată a importurilor cu AI',
+      'data_import_ai_categorize_subtitle': 'Clasifică rândurile bancare fără categorie folosind categoriile tale existente',
+      'data_import_ai_categorized_count': 'Categorizate cu AI',
+      'data_import_uncategorized_count': 'Cheltuieli fără categorie',
+        },
     'hu': {
       'data_import_backup_processing':
           'Az alkalmazás a Money Manager-mentést az előnézethez elküldi a szerverre.',
@@ -21009,7 +21149,17 @@ class AppLocalizations {
       'month_short_12': 'dec.',
 
       'delete_reminder_name_confirm': 'Törli a következőt: "{name}"?',
-    },
+
+      // CSV Import
+      'data_import_format_csv': 'CSV / Bankszámlakivonat',
+      'data_import_format_xlsx': 'Excel-táblázat',
+      'data_import_format_ofx': 'Bankszámlakivonat (OFX/QFX)',
+      'data_import_format_pdf': 'PDF bankszámlakivonat',
+      'data_import_ai_categorize_title': 'Importok automatikus kategorizálása AI-val',
+      'data_import_ai_categorize_subtitle': 'Sorold be a kategória nélküli banki sorokat a meglévő kategóriáidba',
+      'data_import_ai_categorized_count': 'AI által kategorizálva',
+      'data_import_uncategorized_count': 'Kategória nélküli kiadások',
+        },
     'id': {
       'data_import_backup_processing':
           'Aplikasi mengirim cadangan Money Manager ke server untuk pratinjau.',
@@ -22398,7 +22548,17 @@ class AppLocalizations {
       'month_short_12': 'Des',
 
       'delete_reminder_name_confirm': 'Hapus "{name}"?',
-    },
+
+      // CSV Import
+      'data_import_format_csv': 'CSV / Mutasi rekening',
+      'data_import_format_xlsx': 'Lembar kerja Excel',
+      'data_import_format_ofx': 'Mutasi rekening (OFX/QFX)',
+      'data_import_format_pdf': 'Mutasi rekening PDF',
+      'data_import_ai_categorize_title': 'Kategorikan impor otomatis dengan AI',
+      'data_import_ai_categorize_subtitle': 'Kelompokkan baris bank tanpa kategori menggunakan kategori yang sudah ada',
+      'data_import_ai_categorized_count': 'Dikategorikan dengan AI',
+      'data_import_uncategorized_count': 'Pengeluaran tanpa kategori',
+        },
     'ms': {
       'data_import_backup_processing':
           'Aplikasi menghantar sandaran Money Manager ke pelayan untuk pratonton.',
@@ -23782,7 +23942,17 @@ class AppLocalizations {
       'month_short_12': 'Dis',
 
       'delete_reminder_name_confirm': 'Padam "{name}"?',
-    },
+
+      // CSV Import
+      'data_import_format_csv': 'CSV / Penyata bank',
+      'data_import_format_xlsx': 'Hamparan Excel',
+      'data_import_format_ofx': 'Penyata bank (OFX/QFX)',
+      'data_import_format_pdf': 'Penyata bank PDF',
+      'data_import_ai_categorize_title': 'Kategorikan import secara automatik dengan AI',
+      'data_import_ai_categorize_subtitle': 'Kelaskan baris bank tanpa kategori menggunakan kategori sedia ada anda',
+      'data_import_ai_categorized_count': 'Dikategorikan dengan AI',
+      'data_import_uncategorized_count': 'Perbelanjaan tanpa kategori',
+        },
     'vi': {
       'data_import_backup_processing':
           'Ứng dụng gửi bản sao lưu Money Manager đến máy chủ để tạo bản xem trước.',
@@ -25163,7 +25333,17 @@ class AppLocalizations {
       'month_short_12': 'Tháng 12',
 
       'delete_reminder_name_confirm': 'Xóa "{name}"?',
-    },
+
+      // CSV Import
+      'data_import_format_csv': 'CSV / Sao kê ngân hàng',
+      'data_import_format_xlsx': 'Bảng tính Excel',
+      'data_import_format_ofx': 'Sao kê ngân hàng (OFX/QFX)',
+      'data_import_format_pdf': 'Sao kê ngân hàng PDF',
+      'data_import_ai_categorize_title': 'Tự động phân loại dữ liệu nhập bằng AI',
+      'data_import_ai_categorize_subtitle': 'Phân loại các giao dịch ngân hàng chưa có danh mục theo danh mục hiện có',
+      'data_import_ai_categorized_count': 'Đã phân loại bằng AI',
+      'data_import_uncategorized_count': 'Chi tiêu chưa phân loại',
+        },
     'zh': {
       'data_import_backup_processing': '应用会将 Money Manager 备份发送到服务器以生成预览。',
       'data_import_choose': '选择文件',
@@ -26328,7 +26508,17 @@ class AppLocalizations {
       'month_short_12': '12月',
 
       'delete_reminder_name_confirm': '删除 "{name}"？',
-    },
+
+      // CSV Import
+      'data_import_format_csv': 'CSV / 银行账单',
+      'data_import_format_xlsx': 'Excel 电子表格',
+      'data_import_format_ofx': '银行对账单 (OFX/QFX)',
+      'data_import_format_pdf': 'PDF 银行对账单',
+      'data_import_ai_categorize_title': '使用 AI 自动分类导入项',
+      'data_import_ai_categorize_subtitle': '按现有分类自动归类未分类的银行账单记录',
+      'data_import_ai_categorized_count': '已由 AI 分类',
+      'data_import_uncategorized_count': '未分类支出',
+        },
     'ja': {
       'data_import_backup_processing':
           'プレビューのため、アプリは Money Manager のバックアップをサーバーに送信します。',
@@ -27535,7 +27725,17 @@ class AppLocalizations {
       'month_short_12': '12月',
 
       'delete_reminder_name_confirm': '「{name}」を削除しますか？',
-    },
+
+      // CSV Import
+      'data_import_format_csv': 'CSV / 銀行明細',
+      'data_import_format_xlsx': 'Excel スプレッドシート',
+      'data_import_format_ofx': '銀行明細 (OFX/QFX)',
+      'data_import_format_pdf': 'PDF 銀行明細',
+      'data_import_ai_categorize_title': 'AIでインポートを自動分類',
+      'data_import_ai_categorize_subtitle': '未分類の銀行明細を既存のカテゴリに自動で振り分けます',
+      'data_import_ai_categorized_count': 'AI で分類済み',
+      'data_import_uncategorized_count': '未分類の支出',
+        },
     'ko': {
       'data_import_backup_processing':
           '앱에서 미리 보기를 위해 Money Manager 백업을 서버로 보냅니다.',
@@ -28764,7 +28964,17 @@ class AppLocalizations {
       'month_short_12': '12월',
 
       'delete_reminder_name_confirm': '"{name}" 내역을 삭제하시겠습니까?',
-    },
+
+      // CSV Import
+      'data_import_format_csv': 'CSV / 은행 거래내역',
+      'data_import_format_xlsx': 'Excel 스프레드시트',
+      'data_import_format_ofx': '은행 거래내역서 (OFX/QFX)',
+      'data_import_format_pdf': 'PDF 은행 거래내역서',
+      'data_import_ai_categorize_title': 'AI로 가져온 내역 자동 분류',
+      'data_import_ai_categorize_subtitle': '미분류 은행 거래를 기존 카테고리에 맞춰 자동으로 분류합니다',
+      'data_import_ai_categorized_count': 'AI로 분류됨',
+      'data_import_uncategorized_count': '미분류 지출',
+        },
     'hi': {
       'data_import_backup_processing':
           'ऐप प्रीव्यू के लिए Money Manager बैकअप सर्वर पर भेजता है।',
@@ -30129,7 +30339,17 @@ class AppLocalizations {
       'month_short_12': 'दिस॰',
 
       'delete_reminder_name_confirm': 'क्या "{name}" को हटाना चाहते हैं?',
-    },
+
+      // CSV Import
+      'data_import_format_csv': 'CSV / बैंक स्टेटमेंट',
+      'data_import_format_xlsx': 'Excel स्प्रेडशीट',
+      'data_import_format_ofx': 'बैंक स्टेटमेंट (OFX/QFX)',
+      'data_import_format_pdf': 'PDF बैंक स्टेटमेंट',
+      'data_import_ai_categorize_title': 'AI से आयात को स्वतः वर्गीकृत करें',
+      'data_import_ai_categorize_subtitle': 'बिना श्रेणी वाली बैंक प्रविष्टियों को अपनी मौजूदा श्रेणियों में वर्गीकृत करें',
+      'data_import_ai_categorized_count': 'AI द्वारा वर्गीकृत',
+      'data_import_uncategorized_count': 'अवर्गीकृत खर्च',
+        },
     'ar': {
       'data_import_backup_processing':
           'يرسل التطبيق نسخ Money Manager الاحتياطية إلى الخادم للمعاينة.',
@@ -31469,7 +31689,17 @@ class AppLocalizations {
       'month_short_12': 'ديسمبر',
 
       'delete_reminder_name_confirm': 'هل تريد حذف "{name}"؟',
-    },
+
+      // CSV Import
+      'data_import_format_csv': 'CSV / كشف حساب بنكي',
+      'data_import_format_xlsx': 'جدول بيانات Excel',
+      'data_import_format_ofx': 'كشف حساب بنكي (OFX/QFX)',
+      'data_import_format_pdf': 'كشف حساب بنكي PDF',
+      'data_import_ai_categorize_title': 'تصنيف الواردات تلقائياً بالذكاء الاصطناعي',
+      'data_import_ai_categorize_subtitle': 'صنّف المعاملات البنكية غير المصنّفة باستخدام فئاتك الحالية',
+      'data_import_ai_categorized_count': 'مصنّفة بالذكاء الاصطناعي',
+      'data_import_uncategorized_count': 'مصروفات غير مصنّفة',
+        },
     'es': {
       'data_import_backup_processing':
           'La aplicación envía las copias de Money Manager al servidor para preparar la vista previa.',
@@ -32880,7 +33110,17 @@ class AppLocalizations {
       'month_short_12': 'dic',
 
       'delete_reminder_name_confirm': '¿Eliminar "{name}"?',
-    },
+
+      // CSV Import
+      'data_import_format_csv': 'CSV / Extracto bancario',
+      'data_import_format_xlsx': 'Hoja de cálculo de Excel',
+      'data_import_format_ofx': 'Extracto bancario (OFX/QFX)',
+      'data_import_format_pdf': 'Extracto bancario PDF',
+      'data_import_ai_categorize_title': 'Categorizar importaciones con IA',
+      'data_import_ai_categorize_subtitle': 'Clasifica las filas bancarias sin categoría usando tus categorías existentes',
+      'data_import_ai_categorized_count': 'Categorizados con IA',
+      'data_import_uncategorized_count': 'Gastos sin categoría',
+        },
   };
 }
 

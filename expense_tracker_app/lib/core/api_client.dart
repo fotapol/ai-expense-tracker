@@ -607,8 +607,13 @@ class ApiClient {
 
   static Future<Map<String, dynamic>> previewExternalImport(
     Uint8List file,
-    String source,
-  ) => DataTransferApiClient.previewExternalImport(file, source);
+    String source, {
+    bool autoCategorize = false,
+  }) => DataTransferApiClient.previewExternalImport(
+    file,
+    source,
+    autoCategorize: autoCategorize,
+  );
 
   static Future<Map<String, dynamic>> importExternalData(
     Map<String, dynamic> plan,
