@@ -175,7 +175,7 @@ async def preview_backup(
     session: Session = Depends(get_session),  # noqa: B008
     current_user: User = Depends(get_current_user),  # noqa: B008
 ):
-    """Read a supported backup or CSV without writing any account data."""
+    """Read a supported backup, spreadsheet, bank statement, or PDF without writing account data."""
     data = bytearray()
     async for chunk in request.stream():
         if len(data) + len(chunk) > MAX_IMPORT_FILE_BYTES:

@@ -549,34 +549,31 @@ def _expense_uid(
     currency: str,
     description: str | None,
     occurrence: int,
+    uid_prefix: str = "csv",
 ) -> str:
     normalized_desc = _WHITESPACE_RE.sub(" ", (description or "").strip().casefold())
     raw = f"{day.isoformat()}|{amount:.2f}|{currency}|{normalized_desc}|{occurrence}"
     digest = hashlib.sha256(raw.encode("utf-8")).hexdigest()[:24]
-    return f"csv-{digest}"
+    return f"{uid_prefix}-{digest}"
 
 
-def read_csv_expenses(
-    file_bytes: bytes,
+def parse_tabular_expenses(
+    all_rows: list[list[str]],
     *,
     default_currency: str = "EUR",
+    uid_prefix: str = "csv",
+    generic_format_name: str = "generic_csv",
 ) -> CsvReadResult:
-    """Parse a generic CSV or bank statement export into normalized expenses."""
+    """Parse pre-extracted tabular rows (CSV or Excel) into normalized expenses."""
 
     fallback_currency = _parse_currency_code(default_currency) or "EUR"
-    text = _decode_csv_bytes(file_bytes)
-    lines = text.splitlines()
-    non_empty_lines = [line for line in lines if line.strip()]
-    if len(non_empty_lines) < 2:
-        raise BackupReadError("CSV must contain a header and at least one data row")
-
-    delimiter = _detect_delimiter(non_empty_lines)
-    reader = csv.reader(io.StringIO(text), delimiter=delimiter)
-    all_rows = [row for row in reader if any(cell.strip() for cell in row)]
+    non_empty_rows = [row for row in all_rows if any(cell.strip() for cell in row)]
+    if len(non_empty_rows) < 2:
+        raise BackupReadError("Tabular file must contain a header and at least one data row")
 
     columns: _ColumnMap | None = None
     header_row_idx = -1
-    for idx, row in enumerate(all_rows[:_HEADER_SCAN_LIMIT]):
+    for idx, row in enumerate(non_empty_rows[:_HEADER_SCAN_LIMIT]):
         matched = _match_columns(row)
         if matched is not None:
             columns = matched
@@ -584,11 +581,11 @@ def read_csv_expenses(
             break
 
     if columns is None:
-        raise BackupReadError("Could not detect required Date and Amount columns in CSV")
+        raise BackupReadError("Could not detect required Date and Amount columns")
 
-    data_rows = all_rows[header_row_idx + 1 :]
+    data_rows = non_empty_rows[header_row_idx + 1 :]
     if len(data_rows) > MAX_IMPORT_EXPENSES:
-        raise BackupLimitError("CSV exceeds maximum row limit")
+        raise BackupLimitError("Import exceeds maximum row limit")
 
     prefer_dmy = _infer_slash_date_order(data_rows, columns.date_idx)
 
@@ -688,7 +685,7 @@ def read_csv_expenses(
             if raw_cat:
                 cat_key = _NON_ALNUM_RE.sub("_", raw_cat.casefold()).strip("_") or "cat"
                 cat_hash = hashlib.sha1(raw_cat.casefold().encode("utf-8")).hexdigest()[:10]
-                category_uid = f"csv-cat-{cat_key[:40]}-{cat_hash}"
+                category_uid = f"{uid_prefix}-cat-{cat_key[:40]}-{cat_hash}"
                 categories_by_uid.setdefault(
                     category_uid,
                     ImportCategory(uid=category_uid, name=raw_cat),
@@ -705,6 +702,7 @@ def read_csv_expenses(
             currency=currency,
             description=description,
             occurrence=occurrence,
+            uid_prefix=uid_prefix,
         )
         expenses.append(
             ImportExpense(
@@ -718,7 +716,13 @@ def read_csv_expenses(
         )
 
     if not expenses and skipped == 0:
-        raise BackupReadError("CSV contained no valid rows")
+        raise BackupReadError("Tabular import contained no valid rows")
+
+    detected_format = (
+        generic_format_name
+        if columns.detected_format == "generic_csv"
+        else columns.detected_format
+    )
 
     # Present most recent expenses first for a clean preview.
     expenses.sort(key=lambda item: (item.day, item.uid), reverse=True)
@@ -726,5 +730,29 @@ def read_csv_expenses(
         categories=list(categories_by_uid.values()),
         expenses=expenses,
         skipped=skipped,
-        detected_format=columns.detected_format,
+        detected_format=detected_format,
+    )
+
+
+def read_csv_expenses(
+    file_bytes: bytes,
+    *,
+    default_currency: str = "EUR",
+) -> CsvReadResult:
+    """Parse a generic CSV or bank statement export into normalized expenses."""
+
+    text = _decode_csv_bytes(file_bytes)
+    lines = text.splitlines()
+    non_empty_lines = [line for line in lines if line.strip()]
+    if len(non_empty_lines) < 2:
+        raise BackupReadError("CSV must contain a header and at least one data row")
+
+    delimiter = _detect_delimiter(non_empty_lines)
+    reader = csv.reader(io.StringIO(text), delimiter=delimiter)
+    all_rows = [row for row in reader if any(cell.strip() for cell in row)]
+    return parse_tabular_expenses(
+        all_rows,
+        default_currency=default_currency,
+        uid_prefix="csv",
+        generic_format_name="generic_csv",
     )

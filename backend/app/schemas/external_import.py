@@ -15,6 +15,9 @@ MAX_IMPORT_FILE_BYTES = 16 * 1024 * 1024
 class ImportSource(StrEnum):
     MONEY_MANAGER = "money_manager"
     CSV = "csv"
+    XLSX = "xlsx"
+    OFX = "ofx"
+    PDF = "pdf"
 
 
 class ImportCategory(SchemaBase):

@@ -23,6 +23,9 @@ from app.schemas.external_import import (
 )
 from app.services.data_import.csv_importer import read_csv_expenses
 from app.services.data_import.money_manager import BackupLimitError, read_money_manager_backup
+from app.services.data_import.ofx_importer import read_ofx_expenses
+from app.services.data_import.pdf_importer import read_pdf_statement_expenses
+from app.services.data_import.xlsx_importer import read_xlsx_expenses
 from app.services.taxonomy import get_user_disabled_category_ids
 
 
@@ -45,9 +48,39 @@ def _read_csv_adapter(
     return result.categories, result.expenses, result.skipped, result.detected_format
 
 
+def _read_xlsx_adapter(
+    content: bytes,
+    *,
+    default_currency: str,
+) -> tuple[list[ImportCategory], list[ImportExpense], int, str]:
+    result = read_xlsx_expenses(content, default_currency=default_currency)
+    return result.categories, result.expenses, result.skipped, result.detected_format
+
+
+def _read_ofx_adapter(
+    content: bytes,
+    *,
+    default_currency: str,
+) -> tuple[list[ImportCategory], list[ImportExpense], int, str]:
+    result = read_ofx_expenses(content, default_currency=default_currency)
+    return result.categories, result.expenses, result.skipped, result.detected_format
+
+
+def _read_pdf_adapter(
+    content: bytes,
+    *,
+    default_currency: str,
+) -> tuple[list[ImportCategory], list[ImportExpense], int, str]:
+    result = read_pdf_statement_expenses(content, default_currency=default_currency)
+    return result.categories, result.expenses, result.skipped, result.detected_format
+
+
 _READERS = {
     ImportSource.MONEY_MANAGER: _read_money_manager_adapter,
     ImportSource.CSV: _read_csv_adapter,
+    ImportSource.XLSX: _read_xlsx_adapter,
+    ImportSource.OFX: _read_ofx_adapter,
+    ImportSource.PDF: _read_pdf_adapter,
 }
 _NON_WORD_RE = re.compile(r"[^\w]+", re.UNICODE)
 
