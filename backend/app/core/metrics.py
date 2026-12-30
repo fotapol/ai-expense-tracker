@@ -83,6 +83,11 @@ RECEIPT_EXTRACTION_ITEMS = Histogram(
     "Number of line items emitted by the receipt extraction model.",
     buckets=(0, 1, 3, 5, 10, 20, 40, 80),
 )
+LLM_FALLBACK_TOTAL = Counter(
+    f"{_METRIC_NAMESPACE}_llm_fallback_total",
+    "LLM fallback transitions after an upstream provider or model failure.",
+    labelnames=("task", "from_provider", "from_model", "to_provider", "to_model", "reason"),
+)
 RECEIPT_LAST_SUCCESS_UNIX = Gauge(
     f"{_METRIC_NAMESPACE}_receipt_last_success_unixtime",
     "Unix timestamp of the last successful receipt processing run.",
@@ -205,6 +210,25 @@ def record_receipt_extraction(
     RECEIPT_EXTRACTION_DURATION_SECONDS.labels(**labels).observe(latency_ms / 1000)
     if item_count is not None:
         RECEIPT_EXTRACTION_ITEMS.observe(item_count)
+
+
+def record_llm_fallback(
+    *,
+    task: str,
+    from_provider: str,
+    from_model: str,
+    to_provider: str,
+    to_model: str,
+    reason: str,
+) -> None:
+    LLM_FALLBACK_TOTAL.labels(
+        task=task,
+        from_provider=from_provider,
+        from_model=from_model,
+        to_provider=to_provider,
+        to_model=to_model,
+        reason=reason,
+    ).inc()
 
 
 def record_revenuecat_webhook_event(*, event_type: str, outcome: str) -> None:

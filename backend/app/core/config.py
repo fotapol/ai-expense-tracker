@@ -275,14 +275,70 @@ class S3Settings:
         raise AttributeError(name)
 
 
+SUPPORTED_LLM_PROVIDERS: frozenset[str] = frozenset({"google", "groq"})
+DEFAULT_LLM_MODEL_NAME = "gemini-helium"
+DEFAULT_LLM_FALLBACK_MODELS = "google:gemma-4-31b-it,groq:qwen/qwen3.8-27b"
+
+
+def _parse_llm_fallback_models(
+    raw: str | None,
+    *,
+    default_provider: str,
+) -> tuple[tuple[str, str], ...]:
+    if raw is None:
+        raw_value = DEFAULT_LLM_FALLBACK_MODELS
+    else:
+        raw_value = raw.strip()
+        if not raw_value or raw_value.lower() == "none":
+            return ()
+
+    targets: list[tuple[str, str]] = []
+    for entry in raw_value.split(","):
+        cleaned = entry.strip()
+        if not cleaned:
+            continue
+        if ":" in cleaned:
+            provider, model = cleaned.split(":", 1)
+            provider = provider.strip().lower()
+            model = model.strip()
+        else:
+            provider = default_provider
+            model = cleaned
+        if provider and model:
+            targets.append((provider, model))
+    return tuple(targets)
+
+
 class LLMSettings:
     def __getattr__(self, name: str):
         if name == "PROVIDER":
-            return _env("LLM_PROVIDER", "google")
+            return _env("LLM_PROVIDER", "google").lower()
         if name == "GOOGLE_API_KEY":
             return _env("GOOGLE_API_KEY")
+        if name == "GROQ_API_KEY":
+            return _env("GROQ_API_KEY")
+        if name == "GROQ_API_BASE_URL":
+            return _normalize_base_url(
+                _env("GROQ_API_BASE_URL", "https://api.groq.com/openai/v1")
+            )
         if name == "MODEL_NAME":
-            return _env("LLM_MODEL_NAME", "gemini-2.5-flash")
+            return _env("LLM_MODEL_NAME", DEFAULT_LLM_MODEL_NAME)
+        if name == "REQUEST_TIMEOUT_SECONDS":
+            return max(1.0, _float_env("LLM_REQUEST_TIMEOUT_SECONDS", 45.0))
+        if name == "FALLBACK_MODELS":
+            return _parse_llm_fallback_models(
+                os.environ.get("LLM_FALLBACK_MODELS"),
+                default_provider=self.PROVIDER,
+            )
+        if name == "MODEL_CHAIN":
+            primary = (self.PROVIDER, self.MODEL_NAME)
+            chain: list[tuple[str, str]] = []
+            if primary[0] and primary[1]:
+                chain.append(primary)
+            for target in self.FALLBACK_MODELS:
+                if target not in chain:
+                    chain.append(target)
+            return tuple(chain)
         raise AttributeError(name)
 
 

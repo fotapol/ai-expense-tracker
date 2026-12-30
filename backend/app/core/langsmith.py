@@ -78,6 +78,8 @@ def build_receipt_trace_outputs(
     currency: str | None,
     warning_count: int,
     token_usage: dict[str, Any] | None = None,
+    fallback_used: bool = False,
+    attempts: int = 1,
 ) -> dict[str, Any]:
     payload: dict[str, Any] = {
         "provider": provider,
@@ -86,6 +88,8 @@ def build_receipt_trace_outputs(
         "item_count": item_count,
         "currency": currency,
         "warning_count": warning_count,
+        "fallback_used": fallback_used,
+        "attempts": attempts,
         "output_redacted": True,
     }
     if token_usage:
