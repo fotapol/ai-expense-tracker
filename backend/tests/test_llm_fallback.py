@@ -370,6 +370,7 @@ def test_groq_adapter_sends_multimodal_json_schema_and_parses_wrapped_json(monke
     assert req["payload"]["model"] == "qwen/qwen3.8-27b"
     assert req["payload"]["response_format"]["type"] == "json_schema"
     assert req["payload"]["response_format"]["json_schema"]["strict"] is False
+    assert "JSON Schema:" in req["payload"]["messages"][0]["content"]
     user_content = req["payload"]["messages"][1]["content"]
     assert isinstance(user_content, list)
     assert user_content[1]["type"] == "image_url"

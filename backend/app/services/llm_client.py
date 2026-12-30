@@ -346,16 +346,19 @@ def _invoke_groq_structured[T: BaseModel](
     else:
         user_content = prompt
 
-    system_base = (
+    schema_compact = json.dumps(json_schema, ensure_ascii=False, separators=(",", ":"))
+    system_content = (
         "You are a structured data extraction engine. "
-        "Return ONLY a single valid JSON object matching the requested schema. "
-        "Do not wrap the response in markdown fences or add commentary."
+        "Return ONLY a single valid JSON object matching the JSON Schema below. "
+        "Populate every field supported by the input. "
+        "Do not wrap the response in markdown fences or add commentary.\n\n"
+        f"JSON Schema:\n{schema_compact}"
     )
     payload: dict[str, Any] = {
         "model": model_name,
         "temperature": temperature,
         "messages": [
-            {"role": "system", "content": system_base},
+            {"role": "system", "content": system_content},
             {"role": "user", "content": user_content},
         ],
         "response_format": {
@@ -375,16 +378,8 @@ def _invoke_groq_structured[T: BaseModel](
         timeout_seconds=timeout_seconds,
     )
     if _is_groq_json_schema_rejection(response):
-        schema_compact = json.dumps(json_schema, ensure_ascii=False, separators=(",", ":"))
         fallback_payload = {
             **payload,
-            "messages": [
-                {
-                    "role": "system",
-                    "content": f"{system_base}\n\nJSON Schema:\n{schema_compact}",
-                },
-                {"role": "user", "content": user_content},
-            ],
             "response_format": {"type": "json_object"},
         }
         response = _post_groq_chat_completion(
