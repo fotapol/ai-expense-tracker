@@ -57,6 +57,13 @@ CONFIG_KEYS = {
     "FIREBASE_SERVICE_ACCOUNT_PATH",
     "LLM_PROVIDER",
     "LLM_MODEL_NAME",
+    "LLM_FALLBACK_MODELS",
+    "LLM_REQUEST_TIMEOUT_SECONDS",
+    "GROQ_API_BASE_URL",
+    "ITEM_NORMALIZATION_ENABLED",
+    "ITEM_NORMALIZATION_MAX_ITEMS",
+    "ITEM_NORMALIZATION_TIMEOUT_SECONDS",
+    "ITEM_NORMALIZATION_BASE_LANGUAGE",
     "RECEIPT_PROCESSING_STALE_AFTER_MINUTES",
     "RECEIPT_PROCESSING_MAX_RETRIES",
     "RECEIPT_PROCESSING_RETRY_BACKOFF_SECONDS",
@@ -114,6 +121,7 @@ SECRET_KEYS = {
     "S3_SECRET_KEY",
     "FIREBASE_SERVICE_ACCOUNT_JSON_B64",
     "GOOGLE_API_KEY",
+    "GROQ_API_KEY",
     "LANGSMITH_API_KEY",
     "REVENUECAT_SECRET_API_KEY",
     "REVENUECAT_WEBHOOK_AUTH_SECRET",
@@ -142,7 +150,6 @@ REQUIRED_KEYS = {
     "S3_BUCKET_BACKUPS",
     "FIREBASE_SERVICE_ACCOUNT_PATH",
     "FIREBASE_SERVICE_ACCOUNT_JSON_B64",
-    "GOOGLE_API_KEY",
     "GRAFANA_ADMIN_USER",
     "GRAFANA_ADMIN_PASSWORD",
     "POSTGRES_BACKUP_SCHEDULE",
@@ -174,7 +181,10 @@ DEFAULTS = {
     "S3_PRESIGNED_PUT_EXPIRY_SECONDS": "600",
     "S3_PRESIGNED_GET_EXPIRY_SECONDS": "600",
     "LLM_PROVIDER": "google",
-    "LLM_MODEL_NAME": "gemini-2.5-flash",
+    "LLM_MODEL_NAME": "gemini-helium",
+    "LLM_FALLBACK_MODELS": "google:gemma-4-31b-it,groq:qwen/qwen3.8-27b",
+    "LLM_REQUEST_TIMEOUT_SECONDS": "45",
+    "GROQ_API_BASE_URL": "https://api.groq.com/openai/v1",
     "RECEIPT_PROCESSING_STALE_AFTER_MINUTES": "15",
     "RECEIPT_PROCESSING_MAX_RETRIES": "3",
     "RECEIPT_PROCESSING_RETRY_BACKOFF_SECONDS": "5",
@@ -285,6 +295,11 @@ def validate(values: dict[str, str]) -> None:
     if missing:
         missing_keys = ", ".join(missing)
         raise SystemExit(f"Missing required production env values: {missing_keys}")
+
+    if not values.get("GOOGLE_API_KEY", "").strip() and not values.get("GROQ_API_KEY", "").strip():
+        raise SystemExit(
+            "At least one LLM provider key (GOOGLE_API_KEY or GROQ_API_KEY) is required"
+        )
 
     if (
         values.get("LANGSMITH_TRACING", "").lower() in {"1", "true", "yes", "on"}

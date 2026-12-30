@@ -16,7 +16,6 @@ Flow per message:
 """
 
 import asyncio
-import base64
 import datetime as dt
 import hashlib
 import json
@@ -41,7 +40,6 @@ from app.core.langsmith import (
     build_receipt_trace_context,
     build_receipt_trace_inputs,
     build_receipt_trace_outputs,
-    extract_langchain_token_usage,
     langsmith_tracing_enabled,
 )
 from app.core.logging import configure_logging
@@ -69,6 +67,11 @@ from app.schemas.extraction import (
 )
 from app.schemas.shared import quantize_amount
 from app.services.item_normalization import normalize_receipt_items
+from app.services.llm_client import (
+    LLMFallbackExhaustedError,
+    invoke_structured_llm,
+    langsmith_provider_name,
+)
 
 configure_logging(service_name="worker")
 logger = logging.getLogger(__name__)
@@ -117,27 +120,10 @@ def _call_vision_llm(
     transaction_category_list: list[str],
     item_subcategory_list: list[str],
 ) -> dict:
-    """Send image to Gemini and get structured receipt data back via LangChain structured output.
+    """Send image to the configured vision LLM chain and get structured receipt data back.
 
-    Returns the extracted dict from the LLM along with metadata.
+    Returns the extracted dict from the LLM along with provider/model metadata.
     """
-    from langchain_core.messages import HumanMessage
-    from langchain_google_genai import ChatGoogleGenerativeAI
-
-    model = ChatGoogleGenerativeAI(
-        model=llm_settings.MODEL_NAME,
-        google_api_key=llm_settings.GOOGLE_API_KEY,
-        temperature=0,
-    )
-
-    # Use native structured output capability
-    structured_llm = model.with_structured_output(
-        ExtractedReceiptData,
-        include_raw=True,
-    )
-
-    b64_image = base64.b64encode(image_bytes).decode("utf-8")
-
     tx_cat_lines = "\n".join(f"- {c}" for c in transaction_category_list)
     item_cat_lines = "\n".join(f"- {c}" for c in item_subcategory_list)
 
@@ -169,17 +155,11 @@ Line item discount handling is required:
 - Include related discount text in `raw_line` when it helps explain the item.
 """
 
-    message = HumanMessage(
-        content=[
-            {"type": "text", "text": prompt},
-            {
-                "type": "image_url",
-                "image_url": {"url": f"data:{mime_type};base64,{b64_image}"},
-            },
-        ]
-    )
-
-    start = time.monotonic()
+    log_context = {
+        "service": "worker",
+        "receipt_id": receipt_id,
+        "attempt": attempt,
+    }
     trace_inputs = build_receipt_trace_inputs(
         receipt_id=receipt_id,
         attempt=attempt,
@@ -205,46 +185,65 @@ Line item discount handling is required:
                 run_type="llm",
                 inputs=trace_inputs,
                 metadata={
-                    "ls_provider": "google_genai",
+                    "ls_provider": langsmith_provider_name(llm_settings.PROVIDER),
                     "ls_model_name": llm_settings.MODEL_NAME,
                     "sensitive_payload_redacted": True,
                 },
             ) as run_tree,
         ):
-            structured_response = structured_llm.invoke([message])
-            extracted_model, raw_model_response = _parse_structured_receipt_response(
-                structured_response
+            invocation = invoke_structured_llm(
+                task="receipt_extraction",
+                prompt=prompt,
+                schema=ExtractedReceiptData,
+                image_bytes=image_bytes,
+                mime_type=mime_type,
+                temperature=0.0,
+                log_context=log_context,
             )
-            token_usage = extract_langchain_token_usage(raw_model_response)
-            latency_ms = int((time.monotonic() - start) * 1000)
-            if token_usage:
-                run_tree.set(usage_metadata=token_usage)
+            extracted_model = invocation.parsed
+            if isinstance(getattr(run_tree, "metadata", None), dict):
+                run_tree.metadata["ls_provider"] = langsmith_provider_name(invocation.provider)
+                run_tree.metadata["ls_model_name"] = invocation.model_name
+                run_tree.metadata["fallback_used"] = invocation.fallback_used
+                run_tree.metadata["attempts"] = invocation.attempts
+            if invocation.token_usage:
+                run_tree.set(usage_metadata=invocation.token_usage)
             run_tree.end(
                 outputs=build_receipt_trace_outputs(
-                    provider="google",
-                    model_name=llm_settings.MODEL_NAME,
-                    latency_ms=latency_ms,
+                    provider=invocation.provider,
+                    model_name=invocation.model_name,
+                    latency_ms=invocation.latency_ms,
                     item_count=len(extracted_model.items),
                     currency=extracted_model.currency,
                     warning_count=len(extracted_model.warnings),
-                    token_usage=token_usage,
+                    token_usage=invocation.token_usage,
+                    fallback_used=invocation.fallback_used,
+                    attempts=invocation.attempts,
                 ),
             )
     else:
-        structured_response = structured_llm.invoke([message])
-        extracted_model, _raw_model_response = _parse_structured_receipt_response(
-            structured_response
+        invocation = invoke_structured_llm(
+            task="receipt_extraction",
+            prompt=prompt,
+            schema=ExtractedReceiptData,
+            image_bytes=image_bytes,
+            mime_type=mime_type,
+            temperature=0.0,
+            log_context=log_context,
         )
-    latency_ms = int((time.monotonic() - start) * 1000)
+        extracted_model = invocation.parsed
 
     return {
         "raw_json": extracted_model.model_dump(mode="json"),
-        "provider": "google",
-        "model_name": llm_settings.MODEL_NAME,
-        "latency_ms": latency_ms,
+        "provider": invocation.provider,
+        "model_name": invocation.model_name,
+        "latency_ms": invocation.latency_ms,
         "item_count": len(extracted_model.items),
         "currency": extracted_model.currency,
         "warning_count": len(extracted_model.warnings),
+        "fallback_used": invocation.fallback_used,
+        "attempts": invocation.attempts,
+        "failed_attempts": invocation.failed_attempts,
     }
 
 
@@ -748,6 +747,14 @@ def process_receipt(receipt_id: str) -> None:
                     transaction_category_list=tx_category_codes,
                     item_subcategory_list=item_subcategory_codes,
                 )
+                for failed_attempt in llm_result.get("failed_attempts", ()):
+                    if failed_attempt.reason not in {"missing_api_key", "unsupported_provider"}:
+                        record_receipt_extraction(
+                            provider=failed_attempt.provider,
+                            model=failed_attempt.model,
+                            success=False,
+                            latency_ms=failed_attempt.latency_ms,
+                        )
                 record_receipt_extraction(
                     provider=llm_result["provider"],
                     model=llm_result["model_name"],
@@ -755,6 +762,25 @@ def process_receipt(receipt_id: str) -> None:
                     latency_ms=llm_result["latency_ms"],
                     item_count=llm_result.get("item_count"),
                 )
+            except LLMFallbackExhaustedError as exc:
+                recorded_any = False
+                for failed_attempt in exc.attempts:
+                    if failed_attempt.reason not in {"missing_api_key", "unsupported_provider"}:
+                        record_receipt_extraction(
+                            provider=failed_attempt.provider,
+                            model=failed_attempt.model,
+                            success=False,
+                            latency_ms=failed_attempt.latency_ms,
+                        )
+                        recorded_any = True
+                if not recorded_any:
+                    record_receipt_extraction(
+                        provider=llm_settings.PROVIDER,
+                        model=llm_settings.MODEL_NAME,
+                        success=False,
+                        latency_ms=int((time.monotonic() - llm_started_at) * 1000),
+                    )
+                raise
             except Exception:
                 record_receipt_extraction(
                     provider=llm_settings.PROVIDER,

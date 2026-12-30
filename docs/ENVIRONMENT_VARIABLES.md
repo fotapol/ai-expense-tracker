@@ -88,9 +88,13 @@ workload images.
 | `S3_PRESIGNED_GET_EXPIRY_SECONDS` | Receipt preview URL TTL. | Required | `600` | Keep short because receipts are sensitive. | No |
 | `FIREBASE_SERVICE_ACCOUNT_PATH` | File path to the Firebase Admin service account JSON. | Required | `/run/secrets/firebase_sa.json` | The Kubernetes startup command writes the decoded service-account file to this path before the app starts. | No |
 | `FIREBASE_SERVICE_ACCOUNT_JSON_B64` | Base64-encoded Firebase Admin service account JSON. | Required for the env-driven Kubernetes path | blank | The production container commands decode this into `FIREBASE_SERVICE_ACCOUNT_PATH` before startup. | Yes |
-| `LLM_PROVIDER` | Logical LLM provider name. | Required | `google` | Currently the receipt path supports Google Gemini. | No |
-| `GOOGLE_API_KEY` | Gemini/Google AI API key for receipt extraction. | Required | blank | Required for the launch-critical receipt pipeline. | Yes |
-| `LLM_MODEL_NAME` | Gemini model name used by receipt extraction. | Required | `gemini-2.5-flash` | Keep explicit so production changes are deliberate. | No |
+| `LLM_PROVIDER` | Primary logical LLM provider name (`google` or `groq`). | Required | `google` | Primary provider for receipt extraction and item normalization. | No |
+| `GOOGLE_API_KEY` | Google AI / Gemini API key for Google-hosted models (`gemini-*`, `gemma-*`). | Required unless Groq-only | blank | Required whenever Google models are used in the primary or fallback chain. | Yes |
+| `GROQ_API_KEY` | Groq API key for fallback models hosted on Groq (for example `qwen/qwen3.8-27b`). | Optional | blank | Stored as a Kubernetes Secret; when blank, Groq fallback targets are skipped with a warning. | Yes |
+| `GROQ_API_BASE_URL` | Base URL for Groq's OpenAI-compatible Chat Completions API. | Optional | `https://api.groq.com/openai/v1` | Override only for proxies or testing. | No |
+| `LLM_MODEL_NAME` | Primary model name used by receipt extraction and item normalization. | Required | `gemini-helium` | Keep explicit so production changes are deliberate. | No |
+| `LLM_FALLBACK_MODELS` | Comma-separated ordered fallback `provider:model` targets tried when the primary model hits limits or fails. | Optional | `google:gemma-4-31b-it,groq:qwen/qwen3.8-27b` | Set to `none` to disable fallbacks. Provider defaults to `LLM_PROVIDER` when omitted. | No |
+| `LLM_REQUEST_TIMEOUT_SECONDS` | Per-target request timeout in seconds for receipt vision LLM calls. | Optional | `45` | Keeps single-target stalls from blocking fallback transitions. | No |
 | `RECEIPT_PROCESSING_STALE_AFTER_MINUTES` | Threshold after which a stuck `PROCESSING` receipt is considered stale. | Required | `15` | Tune conservatively to avoid duplicate work. | No |
 | `RECEIPT_PROCESSING_MAX_RETRIES` | Max worker retry count for receipt jobs. | Required | `3` | Keep modest to avoid retry storms. | No |
 | `RECEIPT_PROCESSING_RETRY_BACKOFF_SECONDS` | Sleep/backoff before requeue-driven retry. | Required | `5` | Keep short but non-zero so redelivery is not immediate. | No |

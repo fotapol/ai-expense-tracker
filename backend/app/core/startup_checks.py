@@ -10,6 +10,7 @@ import re
 from pathlib import Path
 
 from app.core.config import (
+    SUPPORTED_LLM_PROVIDERS,
     app_settings,
     billing_settings,
     database_settings,
@@ -105,13 +106,55 @@ def validate_production_config() -> None:
                 "Must be a publicly reachable endpoint in production.",
             ))
 
-    # --- Google / LLM -------------------------------------------------------
-    google_key = llm_settings.GOOGLE_API_KEY
-    if not google_key:
+    # --- LLM Providers / Fallback Chain -------------------------------------
+    model_chain = llm_settings.MODEL_CHAIN
+    if not model_chain:
         errors.append(_ConfigError(
-            "GOOGLE_API_KEY",
-            "Empty. Receipt AI extraction will fail.",
+            "LLM_MODEL_NAME",
+            "No LLM models configured. Receipt AI extraction will fail.",
         ))
+    else:
+        unsupported_providers = sorted(
+            {provider for provider, _model in model_chain if provider not in SUPPORTED_LLM_PROVIDERS}
+        )
+        if unsupported_providers:
+            errors.append(_ConfigError(
+                "LLM_PROVIDER / LLM_FALLBACK_MODELS",
+                f"Unsupported LLM provider(s): {', '.join(unsupported_providers)}. "
+                f"Supported providers: {', '.join(sorted(SUPPORTED_LLM_PROVIDERS))}.",
+            ))
+
+        provider_keys = {
+            "google": ("GOOGLE_API_KEY", llm_settings.GOOGLE_API_KEY),
+            "groq": ("GROQ_API_KEY", llm_settings.GROQ_API_KEY),
+        }
+        configured_providers = {
+            provider
+            for provider, _model in model_chain
+            if provider in provider_keys and bool(provider_keys[provider][1])
+        }
+        referenced_providers = {
+            provider for provider, _model in model_chain if provider in provider_keys
+        }
+
+        if not configured_providers:
+            missing_key_names = " / ".join(
+                provider_keys[provider][0] for provider in sorted(referenced_providers)
+            ) or "GOOGLE_API_KEY"
+            errors.append(_ConfigError(
+                missing_key_names,
+                "Empty. No configured LLM provider has an API key; receipt AI extraction will fail.",
+            ))
+        else:
+            primary_provider = model_chain[0][0]
+            for provider in sorted(referenced_providers - configured_providers):
+                key_name = provider_keys[provider][0]
+                role = "primary" if provider == primary_provider else "fallback"
+                errors.append(_ConfigError(
+                    key_name,
+                    f"Empty. Configured {role} provider '{provider}' will be skipped until set.",
+                    fatal=False,
+                ))
 
     # --- RabbitMQ -----------------------------------------------------------
     rabbitmq_url = rabbitmq_settings.RABBITMQ_URL

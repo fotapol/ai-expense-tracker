@@ -1,4 +1,4 @@
-"""Gemini-backed receipt item name normalization."""
+"""LLM-backed receipt item name normalization with multi-provider fallback."""
 
 from __future__ import annotations
 
@@ -16,16 +16,26 @@ from app.schemas.item_normalization import (
     NormalizedReceiptItemsResponse,
     whitespace_normalized_text,
 )
+from app.services.llm_client import LLMInvocationResult, invoke_structured_llm
 
 logger = logging.getLogger(__name__)
 
 NORMALIZATION_SOURCE_GEMINI = "gemini"
+NORMALIZATION_SOURCE_GROQ = "groq"
 NORMALIZATION_STATUS_DISABLED = "disabled"
 NORMALIZATION_STATUS_FAILED = "failed"
 NORMALIZATION_STATUS_INVALID = "invalid"
 NORMALIZATION_STATUS_NORMALIZED = "normalized"
 NORMALIZATION_STATUS_SKIPPED_MAX_ITEMS = "skipped_max_items"
 NORMALIZATION_STATUS_SKIPPED_EMPTY = "skipped_empty"
+
+
+def _normalization_source_for_provider(provider: str) -> str:
+    if provider == "google":
+        return NORMALIZATION_SOURCE_GEMINI
+    if provider == "groq":
+        return NORMALIZATION_SOURCE_GROQ
+    return provider[:32]
 
 
 @dataclass(frozen=True)
@@ -109,20 +119,23 @@ Input JSON:
 """
 
 
-def _build_structured_llm():
-    from langchain_google_genai import ChatGoogleGenerativeAI
+class _FallbackStructuredLLM:
+    """Thin adapter delegating item normalization calls through the fallback LLM client."""
 
-    model = ChatGoogleGenerativeAI(
-        model=llm_settings.MODEL_NAME,
-        google_api_key=llm_settings.GOOGLE_API_KEY,
-        temperature=0,
-        request_timeout=item_normalization_settings.ITEM_NORMALIZATION_TIMEOUT_SECONDS,
-        retries=1,
-    )
-    return model.with_structured_output(
-        NormalizedReceiptItemsResponse,
-        include_raw=True,
-    )
+    def invoke(self, messages: list[Any]) -> LLMInvocationResult[NormalizedReceiptItemsResponse]:
+        prompt = str(messages[0].content) if messages else ""
+        return invoke_structured_llm(
+            task="item_normalization",
+            prompt=prompt,
+            schema=NormalizedReceiptItemsResponse,
+            temperature=0.0,
+            timeout_seconds=item_normalization_settings.ITEM_NORMALIZATION_TIMEOUT_SECONDS,
+            log_context={"service": "worker"},
+        )
+
+
+def _build_structured_llm():
+    return _FallbackStructuredLLM()
 
 
 def _parse_structured_response(raw_response: Any) -> tuple[NormalizedReceiptItemsResponse, Any]:
@@ -224,7 +237,19 @@ def normalize_receipt_items(
         start = time.monotonic()
         raw_response = structured_llm.invoke([HumanMessage(content=prompt)])
         latency_ms = int((time.monotonic() - start) * 1000)
-        parsed_response, raw_model_response = _parse_structured_response(raw_response)
+
+        if isinstance(raw_response, LLMInvocationResult):
+            parsed_response = raw_response.parsed
+            token_usage = raw_response.token_usage
+            provider = raw_response.provider
+            model_name = raw_response.model_name
+            fallback_used = raw_response.fallback_used
+        else:
+            parsed_response, raw_model_response = _parse_structured_response(raw_response)
+            token_usage = _extract_token_usage(raw_model_response)
+            provider = llm_settings.PROVIDER
+            model_name = llm_settings.MODEL_NAME
+            fallback_used = False
 
         if not _raw_names_match(extracted.items, parsed_response.items):
             logger.warning(
@@ -236,6 +261,8 @@ def normalize_receipt_items(
                     "attempt": attempt,
                     "item_count": item_count,
                     "output_item_count": len(parsed_response.items),
+                    "provider": provider,
+                    "model": model_name,
                 },
             )
             return ItemNormalizationResult(
@@ -244,10 +271,9 @@ def normalize_receipt_items(
                 normalization_base_language=base_language,
                 warnings=["item_count_or_raw_name_mismatch"],
                 latency_ms=latency_ms,
-                token_usage=_extract_token_usage(raw_model_response),
+                token_usage=token_usage,
             )
 
-        token_usage = _extract_token_usage(raw_model_response)
         logger.info(
             "Receipt item normalization completed.",
             extra={
@@ -257,7 +283,9 @@ def normalize_receipt_items(
                 "attempt": attempt,
                 "item_count": item_count,
                 "latency_ms": latency_ms,
-                "model": llm_settings.MODEL_NAME,
+                "provider": provider,
+                "model": model_name,
+                "fallback_used": fallback_used,
                 "token_usage": token_usage,
             },
         )
@@ -266,7 +294,7 @@ def normalize_receipt_items(
             items=parsed_response.items,
             normalization_base_language=parsed_response.normalization_base_language
             or base_language,
-            source=NORMALIZATION_SOURCE_GEMINI,
+            source=_normalization_source_for_provider(provider),
             latency_ms=latency_ms,
             token_usage=token_usage,
         )
