@@ -1,3 +1,13 @@
+map $uri $cache_control_header {
+    default "";
+    /styles.css "public, max-age=3600";
+    /site.js "public, max-age=3600";
+    /site-config.js "no-store";
+    /favicon.png "public, max-age=86400";
+    /logo-login-black.png "public, max-age=86400";
+    /logo-login-white.png "public, max-age=86400";
+}
+
 server {
     listen 8080;
     server_name _;
@@ -9,6 +19,8 @@ server {
     add_header Referrer-Policy "strict-origin-when-cross-origin" always;
     add_header X-Frame-Options "DENY" always;
     add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;
+    add_header Content-Security-Policy "default-src 'self'; script-src 'self' 'sha256-ZbAwHuuwFd34xAM7yWHliTvm4Qj3beP9rvQD+GGV6Nc='; style-src 'self'; img-src 'self' data:; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" always;
+    add_header Cache-Control $cache_control_header always;
 
     location = / {
         try_files /index.html =404;
@@ -23,32 +35,26 @@ server {
     }
 
     location = /styles.css {
-        add_header Cache-Control "public, max-age=3600";
         try_files /styles.css =404;
     }
 
     location = /site.js {
-        add_header Cache-Control "public, max-age=3600";
         try_files /site.js =404;
     }
 
     location = /site-config.js {
-        add_header Cache-Control "no-store";
         try_files /site-config.js =404;
     }
 
     location = /favicon.png {
-        add_header Cache-Control "public, max-age=86400";
         try_files /favicon.png =404;
     }
 
     location = /logo-login-black.png {
-        add_header Cache-Control "public, max-age=86400";
         try_files /logo-login-black.png =404;
     }
 
     location = /logo-login-white.png {
-        add_header Cache-Control "public, max-age=86400";
         try_files /logo-login-white.png =404;
     }
 
