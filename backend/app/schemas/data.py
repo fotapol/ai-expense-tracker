@@ -3,9 +3,14 @@
 import datetime as dt
 from uuid import UUID
 
-from pydantic import Field
+from pydantic import Field, model_validator
 
 from app.schemas.shared import SchemaBase
+
+MAX_JSON_IMPORT_CATEGORIES = 2_000
+MAX_JSON_IMPORT_TRANSACTIONS = 20_000
+MAX_JSON_IMPORT_ITEMS_PER_TRANSACTION = 500
+MAX_JSON_IMPORT_TOTAL_ITEMS = 100_000
 
 
 class CategoryExportData(SchemaBase):
@@ -49,7 +54,10 @@ class TransactionExportData(SchemaBase):
     notes: str | None = None
     # M-6: preserve owner attribution for export/import round-trips
     owner_user_id: UUID | None = None
-    items: list[TransactionItemExportData] = Field(default_factory=list)
+    items: list[TransactionItemExportData] = Field(
+        default_factory=list,
+        max_length=MAX_JSON_IMPORT_ITEMS_PER_TRANSACTION,
+    )
 
 
 class DataExportPayload(SchemaBase):
@@ -60,10 +68,26 @@ class DataExportPayload(SchemaBase):
     categories: list[CategoryExportData] = Field(default_factory=list)
     transactions: list[TransactionExportData] = Field(default_factory=list)
 
+
 class DataImportPayload(SchemaBase):
-    """Payload to import data."""
+    """Payload to import data with bounded collection sizes."""
 
     version: int | None = None
     exported_at: dt.datetime | None = None
-    categories: list[CategoryExportData] = Field(default_factory=list)
-    transactions: list[TransactionExportData] = Field(default_factory=list)
+    categories: list[CategoryExportData] = Field(
+        default_factory=list,
+        max_length=MAX_JSON_IMPORT_CATEGORIES,
+    )
+    transactions: list[TransactionExportData] = Field(
+        default_factory=list,
+        max_length=MAX_JSON_IMPORT_TRANSACTIONS,
+    )
+
+    @model_validator(mode="after")
+    def validate_total_items(self) -> "DataImportPayload":
+        total_items = sum(len(tx.items) for tx in self.transactions)
+        if total_items > MAX_JSON_IMPORT_TOTAL_ITEMS:
+            raise ValueError(
+                f"Import exceeds maximum total item limit ({MAX_JSON_IMPORT_TOTAL_ITEMS})."
+            )
+        return self

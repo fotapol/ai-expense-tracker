@@ -28,6 +28,7 @@ from app.models.taxonomy.category_hidden import UserHiddenCategory
 from app.models.transactions.transaction import Transaction
 from app.models.transactions.transaction_item import TransactionItem
 from app.models.users.user import User
+from app.schemas.data import MAX_JSON_IMPORT_ITEMS_PER_TRANSACTION, DataImportPayload
 from app.services import receipt_cleanup
 from app.services.data_import import ai_categorizer, import_quota, pdf_importer
 from app.services.llm_client import LLMInvocationResult
@@ -593,3 +594,29 @@ def test_json_import_blocks_cross_tenant_category_and_parent_idor(monkeypatch) -
         assert valid_tx.category_id == global_food.id  # Built-in global category preserved
     engine.dispose()
 
+
+def test_json_import_payload_enforces_item_collection_bounds() -> None:
+    oversized_items = [
+        {
+            "id": str(uuid.uuid4()),
+            "line_no": i,
+            "description": f"Item {i}",
+            "amount": 1.0,
+        }
+        for i in range(1, MAX_JSON_IMPORT_ITEMS_PER_TRANSACTION + 2)
+    ]
+    with pytest.raises(ValueError):
+        DataImportPayload.model_validate(
+            {
+                "version": 1,
+                "transactions": [
+                    {
+                        "id": str(uuid.uuid4()),
+                        "occurred_at": "2026-12-30T12:00:00Z",
+                        "amount_total": 100.0,
+                        "currency": "EUR",
+                        "items": oversized_items,
+                    }
+                ],
+            }
+        )
