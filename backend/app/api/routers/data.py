@@ -41,6 +41,10 @@ from app.services.data_import.external import (
     read_external_import,
     save_external_import,
 )
+from app.services.data_import.import_quota import (
+    AIImportQuotaExceededError,
+    consume_ai_import_quota,
+)
 from app.services.data_import.money_manager import BackupLimitError, BackupReadError
 
 router = APIRouter(prefix="/v1/data", tags=["data"])
@@ -181,6 +185,27 @@ async def preview_backup(
         if len(data) + len(chunk) > MAX_IMPORT_FILE_BYTES:
             raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, "external_import_too_large")
         data.extend(chunk)
+
+    ai_quota_consumed = False
+    if source == ImportSource.PDF:
+        try:
+            await consume_ai_import_quota(current_user.id)
+            ai_quota_consumed = True
+        except AIImportQuotaExceededError as error:
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail={
+                    "code": "ai_import_quota_exceeded",
+                    "message": (
+                        "You have reached the AI import preview limit. "
+                        "Please wait before uploading another AI-assisted statement."
+                    ),
+                    "window": error.decision.window,
+                    "retry_after_seconds": error.decision.retry_after_seconds,
+                },
+                headers={"Retry-After": str(error.decision.retry_after_seconds)},
+            ) from error
+
     try:
         plan, skipped, detected_format = await run_in_threadpool(
             read_external_import,
@@ -199,9 +224,30 @@ async def preview_backup(
 
     ai_categorized_count = 0
     if auto_categorize:
+        has_uncategorized_merchants = any(
+            expense.category_uid is None and bool(expense.description)
+            for expense in plan.expenses
+        )
         categories = load_active_transaction_categories(session, current_user.id)
         category_names_by_code = {code: cat.name for code, cat in categories.items()}
-        if category_names_by_code:
+        if has_uncategorized_merchants and category_names_by_code:
+            if not ai_quota_consumed:
+                try:
+                    await consume_ai_import_quota(current_user.id)
+                except AIImportQuotaExceededError as error:
+                    raise HTTPException(
+                        status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                        detail={
+                            "code": "ai_import_quota_exceeded",
+                            "message": (
+                                "You have reached the AI import preview limit. "
+                                "Please wait before running AI categorization again."
+                            ),
+                            "window": error.decision.window,
+                            "retry_after_seconds": error.decision.retry_after_seconds,
+                        },
+                        headers={"Retry-After": str(error.decision.retry_after_seconds)},
+                    ) from error
             plan, ai_categorized_count = await run_in_threadpool(
                 apply_ai_categorization,
                 plan=plan,

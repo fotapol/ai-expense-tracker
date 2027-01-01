@@ -162,6 +162,10 @@ class AppSettings:
             return _bool_env("RUN_STARTUP_MIGRATIONS", True)
         if name == "MAX_RECEIPT_FILE_BYTES":
             return _int_env("MAX_RECEIPT_FILE_BYTES", 15 * 1024 * 1024)
+        if name == "AI_IMPORT_PREVIEW_HOURLY_LIMIT":
+            return max(0, _int_env("AI_IMPORT_PREVIEW_HOURLY_LIMIT", 15))
+        if name == "AI_IMPORT_PREVIEW_DAILY_LIMIT":
+            return max(0, _int_env("AI_IMPORT_PREVIEW_DAILY_LIMIT", 40))
         if name == "UVICORN_FORWARDED_ALLOW_IPS":
             return _env("UVICORN_FORWARDED_ALLOW_IPS", "127.0.0.1")
         if name == "INGRESS_CLASS_NAME":
@@ -364,6 +368,14 @@ class WorkerSettings:
             return _int_env("RECEIPT_PROCESSING_MAX_RETRIES", 3)
         if name == "RETRY_BACKOFF_SECONDS":
             return _int_env("RECEIPT_PROCESSING_RETRY_BACKOFF_SECONDS", 5)
+        if name == "ORPHAN_RECEIPT_CLEANUP_ENABLED":
+            return _bool_env("RECEIPT_ORPHAN_CLEANUP_ENABLED", True)
+        if name == "ORPHAN_RECEIPT_MAX_AGE_HOURS":
+            return max(1, _int_env("RECEIPT_ORPHAN_MAX_AGE_HOURS", 24))
+        if name == "ORPHAN_RECEIPT_CLEANUP_INTERVAL_MINUTES":
+            return max(5, _int_env("RECEIPT_ORPHAN_CLEANUP_INTERVAL_MINUTES", 360))
+        if name == "ORPHAN_RECEIPT_CLEANUP_BATCH_LIMIT":
+            return max(1, _int_env("RECEIPT_ORPHAN_CLEANUP_BATCH_LIMIT", 100))
         raise AttributeError(name)
 
 
