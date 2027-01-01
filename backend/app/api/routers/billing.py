@@ -5,6 +5,7 @@ from __future__ import annotations
 import datetime as dt
 import logging
 import os
+import secrets
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlmodel import Session
@@ -144,7 +145,7 @@ def _assert_dev_billing_access(request: Request, current_user: User) -> None:
             detail="Development billing secret is not configured.",
         )
     provided_secret = (request.headers.get("X-Internal-Dev-Key") or "").strip()
-    if not provided_secret or provided_secret != expected_secret:
+    if not provided_secret or not secrets.compare_digest(provided_secret, expected_secret):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Missing or invalid internal dev key.",
@@ -250,6 +251,7 @@ async def sync_revenuecat_subscription(
 
 
 @router.post("/billing/revenuecat/webhook", include_in_schema=False)
+@limiter.limit("120/minute")
 async def revenuecat_webhook(
     request: Request,
     session: Session = Depends(get_session),  # noqa: B008
