@@ -146,10 +146,8 @@ class _AnalyticsOverviewTabState extends State<AnalyticsOverviewTab> {
   }) {
     final totals = <String, _MerchantInsightAccumulator>{};
     for (final raw in _transactions.whereType<Map<String, dynamic>>()) {
-      final merchantName =
-          raw['merchant_name']?.toString().trim().isNotEmpty == true
-          ? raw['merchant_name']!.toString().trim()
-          : context.tr('receipts_unknown_store');
+      final merchantName = raw['merchant_name']?.toString().trim() ?? '';
+      if (merchantName.isEmpty) continue;
       final amount = _displayAmountOf(raw);
       if (amount <= 0) continue;
       final current = totals.putIfAbsent(

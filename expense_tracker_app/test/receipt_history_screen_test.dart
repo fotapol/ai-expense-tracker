@@ -563,4 +563,54 @@ void main() {
       }
     }, () => MockClient((request) async => otherResponse(request)));
   });
+
+  testWidgets(
+    'uses category label as title when merchant is missing and avoids duplicate chip',
+    (tester) async {
+      await http.runWithClient(
+        () async {
+          await tester.pumpWidget(historyApp());
+          await tester.pumpAndSettle();
+
+          // Imported expense with no merchant_name and FOOD category shows
+          // "Food" once (as the title) rather than "Unknown Store".
+          expect(find.text('Food'), findsOneWidget);
+          // Named store with Transport category shows both store name and category chip.
+          expect(find.text('City Metro'), findsOneWidget);
+          expect(find.text('Transport'), findsOneWidget);
+          // Expense with neither merchant nor category still falls back to Unknown Store.
+          expect(find.text('Unknown Store'), findsOneWidget);
+
+          await tester.pumpWidget(const SizedBox.shrink());
+        },
+        () => MockClient((request) async {
+          if (request.url.path != '/v1/transactions') {
+            return otherResponse(request);
+          }
+          return _backendResponse(
+            jsonEncode([
+              {
+                ...receipt(1),
+                'merchant_name': null,
+                'category_code': 'FOOD',
+                'category_name': 'Food',
+              },
+              {
+                ...receipt(2, merchant: 'City Metro'),
+                'category_code': 'TRANSPORT',
+                'category_name': 'Transport',
+              },
+              {
+                ...receipt(3),
+                'merchant_name': null,
+                'category_code': null,
+                'category_name': null,
+              },
+            ]),
+            200,
+          );
+        }),
+      );
+    },
+  );
 }
