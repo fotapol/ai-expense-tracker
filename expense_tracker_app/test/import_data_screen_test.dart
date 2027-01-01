@@ -44,6 +44,31 @@ Future<void> _chooseFile(WidgetTester tester) async {
 void main() {
   setUp(installAuthenticatedApiUser);
 
+  testWidgets('renders compact extension chips without verbose app names', (
+    tester,
+  ) async {
+    fixture.phone(tester, width: 360);
+    await tester.pumpWidget(
+      fixture.app(const ImportDataScreen(), systemText: 1.3),
+    );
+    await tester.pumpAndSettle();
+
+    for (final ext in const [
+      '.json',
+      '.mmbackup',
+      '.csv',
+      '.xlsx',
+      '.ofx',
+      '.qfx',
+      '.pdf',
+    ]) {
+      expect(find.text(ext), findsOneWidget);
+    }
+    expect(find.textContaining('Orange Dog'), findsNothing);
+    expect(find.textContaining('AI Expense Tracker'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets(
     'Money Manager is previewed before its normalized expenses are saved',
     (tester) async {

@@ -277,6 +277,43 @@ void main() {
       expect(find.text('Scan receipt'), findsNothing);
       expect(find.text('Camera'), findsNothing);
       expect(find.text('Gallery'), findsOneWidget);
+      expect(find.text('Upload PDF'), findsOneWidget);
+    });
+
+    testWidgets('picks a PDF receipt and renders PDF document preview', (
+      tester,
+    ) async {
+      final pdfBytes = Uint8List.fromList('%PDF-1.4\n%%EOF\n'.codeUnits);
+      const channel = MethodChannel('miguelruivo.flutter.plugins.filepicker');
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(channel, (method) async {
+        expect(method.method, 'custom');
+        return [
+          {
+            'name': 'amazon_invoice.pdf',
+            'bytes': pdfBytes,
+            'size': pdfBytes.length,
+          },
+        ];
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+      await tester.pumpWidget(
+        _localizedApp(
+          ReceiptUploadScreen(scanner: _FakeReceiptScanner(isSupported: true)),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('upload-pdf-button')), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('upload-pdf-button')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('amazon_invoice.pdf'), findsOneWidget);
+      expect(find.textContaining('PDF ·'), findsOneWidget);
+      expect(find.byType(Image), findsNothing);
+      expect(tester.takeException(), isNull);
     });
   });
 }
