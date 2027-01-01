@@ -16,6 +16,7 @@ Flow per message:
 """
 
 import asyncio
+import contextlib
 import datetime as dt
 import hashlib
 import json
@@ -72,6 +73,7 @@ from app.services.llm_client import (
     invoke_structured_llm,
     langsmith_provider_name,
 )
+from app.services.receipt_cleanup import cleanup_orphaned_created_receipts
 
 configure_logging(service_name="worker")
 logger = logging.getLogger(__name__)
@@ -1012,6 +1014,34 @@ def process_receipt(receipt_id: str) -> None:
 # ---------------------------------------------------------------------------
 
 
+def _run_orphan_receipt_cleanup_once() -> None:
+    with Session(engine) as session:
+        cleanup_orphaned_created_receipts(
+            session,
+            older_than_hours=worker_settings.ORPHAN_RECEIPT_MAX_AGE_HOURS,
+            batch_limit=worker_settings.ORPHAN_RECEIPT_CLEANUP_BATCH_LIMIT,
+        )
+
+
+async def _orphan_receipt_cleanup_loop(stop_event: asyncio.Event) -> None:
+    interval_seconds = worker_settings.ORPHAN_RECEIPT_CLEANUP_INTERVAL_MINUTES * 60
+    while not stop_event.is_set():
+        try:
+            await asyncio.to_thread(_run_orphan_receipt_cleanup_once)
+        except Exception:
+            logger.exception(
+                "Orphan receipt cleanup sweep failed.",
+                extra={
+                    "service": "worker",
+                    "event": "orphan_receipt_cleanup_failed",
+                },
+            )
+        try:
+            await asyncio.wait_for(stop_event.wait(), timeout=interval_seconds)
+        except TimeoutError:
+            continue
+
+
 async def main() -> None:
     """Connect to RabbitMQ and consume the receipt_extraction queue."""
     start_worker_metrics_server()
@@ -1029,9 +1059,21 @@ async def main() -> None:
     queue = await channel.declare_queue(QUEUE_NAME, durable=True)
     logger.info("Listening on queue '%s' ...", QUEUE_NAME)
 
-    async with queue.iterator() as queue_iter:
-        async for message in queue_iter:
-            await _handle_worker_message(message)
+    cleanup_stop = asyncio.Event()
+    cleanup_task: asyncio.Task[None] | None = None
+    if worker_settings.ORPHAN_RECEIPT_CLEANUP_ENABLED:
+        cleanup_task = asyncio.create_task(_orphan_receipt_cleanup_loop(cleanup_stop))
+
+    try:
+        async with queue.iterator() as queue_iter:
+            async for message in queue_iter:
+                await _handle_worker_message(message)
+    finally:
+        cleanup_stop.set()
+        if cleanup_task is not None:
+            cleanup_task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await cleanup_task
 
 
 async def _handle_worker_message(message) -> None:
