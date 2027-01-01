@@ -198,51 +198,62 @@ class SettingsToggleRow extends StatelessWidget {
     required this.value,
     required this.onChanged,
     this.subtitle,
+    this.leading,
+    this.enabled = true,
+    this.switchKey,
   });
 
   final String title;
   final String? subtitle;
+  final Widget? leading;
   final bool value;
+  final bool enabled;
+  final Key? switchKey;
   final ValueChanged<bool> onChanged;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: TextStyle(
-                    color: ShellStyles.textPrimary(context),
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                if (subtitle != null) ...[
-                  const SizedBox(height: 2),
+    return Opacity(
+      opacity: enabled ? 1.0 : 0.5,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        child: Row(
+          children: [
+            if (leading != null) ...[leading!, const SizedBox(width: 12)],
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
                   Text(
-                    subtitle!,
+                    title,
                     style: TextStyle(
-                      color: ShellStyles.textMuted(context),
-                      fontSize: 11.5,
+                      color: ShellStyles.textPrimary(context),
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
+                  if (subtitle != null) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle!,
+                      style: TextStyle(
+                        color: ShellStyles.textMuted(context),
+                        fontSize: 11.5,
+                      ),
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
-          ),
-          const SizedBox(width: 12),
-          InkWell(
-            borderRadius: BorderRadius.circular(999),
-            onTap: () => onChanged(!value),
-            child: _OutlinedSwitch(value: value),
-          ),
-        ],
+            const SizedBox(width: 12),
+            InkWell(
+              key: switchKey,
+              borderRadius: BorderRadius.circular(999),
+              onTap: enabled ? () => onChanged(!value) : null,
+              child: _OutlinedSwitch(value: value),
+            ),
+          ],
+        ),
       ),
     );
   }
