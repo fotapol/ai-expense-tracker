@@ -1095,10 +1095,6 @@ class _ReceiptsTabState extends State<ReceiptsTab>
   }
 
   Widget _buildTransactionCard(Map<String, dynamic> tx) {
-    final storeName =
-        (tx['merchant_name']?.toString().trim().isNotEmpty == true)
-        ? tx['merchant_name'].toString()
-        : context.tr('receipts_unknown_store');
     final displayAmount = _displayAmountOf(tx);
     final displayCurrency = _displayCurrencyOf(tx);
     final sourceAmount =
@@ -1136,6 +1132,22 @@ class _ReceiptsTabState extends State<ReceiptsTab>
         fallbackName: txCategoryNameRaw,
       );
     }
+    final rawMerchantName = tx['merchant_name']?.toString().trim();
+    final hasMerchantName =
+        rawMerchantName != null && rawMerchantName.isNotEmpty;
+    final usesCategoryAsTitle =
+        !hasMerchantName &&
+        txCategoryLabel != null &&
+        txCategoryLabel.isNotEmpty;
+    final storeName = hasMerchantName
+        ? rawMerchantName
+        : usesCategoryAsTitle
+        ? txCategoryLabel
+        : context.tr('receipts_unknown_store');
+    final showCategoryChip =
+        !usesCategoryAsTitle &&
+        txCategoryLabel != null &&
+        txCategoryLabel.isNotEmpty;
     final categoryTone = hasCategoryHint
         ? ShellStyles.categoryTone(
             context,
@@ -1162,9 +1174,7 @@ class _ReceiptsTabState extends State<ReceiptsTab>
         .toList();
     final needsReview = _needsReview(tx);
     final hasMetaRow =
-        needsReview ||
-        (txCategoryLabel != null && txCategoryLabel.isNotEmpty) ||
-        labelsToRender.isNotEmpty;
+        needsReview || showCategoryChip || labelsToRender.isNotEmpty;
 
     double receiptSavingsSource = 0;
     final itemsRaw = tx['items'];
@@ -1335,8 +1345,7 @@ class _ReceiptsTabState extends State<ReceiptsTab>
                       children: [
                         if (needsReview)
                           _buildReviewChip(label: _reviewLabel(tx)),
-                        if (txCategoryLabel != null &&
-                            txCategoryLabel.isNotEmpty)
+                        if (showCategoryChip && txCategoryLabel != null)
                           _buildMetaChip(
                             label: txCategoryLabel,
                             icon: AppIcons.shapes,

@@ -1,8 +1,9 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'receipt_upload_flow.dart';
 
-enum ReceiptImageSource { camera, gallery, mlKitDocumentScanner }
+enum ReceiptImageSource { camera, gallery, mlKitDocumentScanner, pdf }
 
 class ReceiptScanVariants {
   const ReceiptScanVariants({
@@ -40,6 +41,8 @@ class ReceiptImageSelection {
     required this.uploadFilename,
     required this.uploadFileSizeBytes,
     required this.source,
+    this.displayFilename,
+    this.uploadBytes,
     this.scanVariants,
     this.ownedTemporaryPaths = const <String>[],
   });
@@ -90,13 +93,46 @@ class ReceiptImageSelection {
     );
   }
 
+  factory ReceiptImageSelection.fromPickedPdf({
+    required String filePath,
+    required String originalFilename,
+    required int fileSizeBytes,
+    Uint8List? fileBytes,
+  }) {
+    final cleanedName = originalFilename
+        .replaceAll('\\', '/')
+        .split('/')
+        .last
+        .trim();
+    return ReceiptImageSelection(
+      previewImagePath: filePath,
+      uploadImagePath: filePath,
+      uploadFilename: safeReceiptUploadFilenameForSource(
+        ReceiptImageSource.pdf,
+        originalFilename: originalFilename,
+      ),
+      uploadFileSizeBytes: fileSizeBytes,
+      source: ReceiptImageSource.pdf,
+      displayFilename: cleanedName.isNotEmpty
+          ? cleanedName
+          : 'receipt-document.pdf',
+      uploadBytes: fileBytes,
+    );
+  }
+
   final String previewImagePath;
   final String uploadImagePath;
   final String uploadFilename;
   final int uploadFileSizeBytes;
   final ReceiptImageSource source;
+  final String? displayFilename;
+  final Uint8List? uploadBytes;
   final ReceiptScanVariants? scanVariants;
   final List<String> ownedTemporaryPaths;
+
+  bool get isPdf =>
+      source == ReceiptImageSource.pdf ||
+      uploadFilename.toLowerCase().endsWith('.pdf');
 
   bool get usesProcessedUpload =>
       scanVariants?.processedImagePath != null &&
@@ -114,6 +150,8 @@ String safeReceiptUploadFilenameForSource(
       return 'receipt-camera.jpg';
     case ReceiptImageSource.gallery:
       return 'receipt-gallery.${_safeReceiptImageExtension(originalFilename)}';
+    case ReceiptImageSource.pdf:
+      return 'receipt-document.pdf';
   }
 }
 

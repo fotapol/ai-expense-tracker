@@ -4,12 +4,12 @@ import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 
 import '../core/api_client.dart';
 import '../core/app_navigation.dart';
 import '../core/launch_error_copy.dart';
 import '../core/localized_dates.dart';
+import '../core/money_formatter.dart';
 import '../core/redesign_system.dart';
 import '../l10n/app_localizations.dart';
 import 'settings_detail_scaffold.dart';
@@ -17,56 +17,22 @@ import 'settings_detail_scaffold.dart';
 const _maxFileBytes = 16 * 1024 * 1024;
 
 enum _ImportFormat {
-  tracker(['.json'], fixedName: 'AI Expense Tracker'),
-  moneyManager(
-    ['.mmbackup'],
-    fixedName: 'Money Manager (Orange Dog)',
-    source: 'money_manager',
-  ),
-  csv(
-    ['.csv'],
-    l10nKey: 'data_import_format_csv',
-    source: 'csv',
-    supportsAiCategorize: true,
-  ),
-  excel(
-    ['.xlsx'],
-    l10nKey: 'data_import_format_xlsx',
-    source: 'xlsx',
-    supportsAiCategorize: true,
-  ),
-  ofx(
-    ['.ofx', '.qfx'],
-    l10nKey: 'data_import_format_ofx',
-    source: 'ofx',
-    supportsAiCategorize: true,
-  ),
-  pdf(
-    ['.pdf'],
-    l10nKey: 'data_import_format_pdf',
-    source: 'pdf',
-    supportsAiCategorize: true,
-  );
+  tracker(['.json']),
+  moneyManager(['.mmbackup'], source: 'money_manager'),
+  csv(['.csv'], source: 'csv', supportsAiCategorize: true),
+  excel(['.xlsx'], source: 'xlsx', supportsAiCategorize: true),
+  ofx(['.ofx', '.qfx'], source: 'ofx', supportsAiCategorize: true),
+  pdf(['.pdf'], source: 'pdf', supportsAiCategorize: true);
 
   const _ImportFormat(
     this.extensions, {
-    this.fixedName,
-    this.l10nKey,
     this.source,
     this.supportsAiCategorize = false,
   });
 
   final List<String> extensions;
-  final String? fixedName;
-  final String? l10nKey;
   final String? source;
   final bool supportsAiCategorize;
-
-  String get extensionLabel => extensions.join(', ');
-
-  String displayName(BuildContext context) {
-    return fixedName ?? context.tr(l10nKey!);
-  }
 
   static _ImportFormat? forFile(String filename) {
     final lower = filename.toLowerCase();
@@ -353,12 +319,7 @@ class _ImportDataScreenState extends State<ImportDataScreen> {
 
   String _amount(String code, Object? raw) {
     final value = num.parse(raw.toString());
-    return NumberFormat.currency(
-      locale: Localizations.localeOf(context).toLanguageTag(),
-      name: code,
-      symbol: code,
-      decimalDigits: 2,
-    ).format(value);
+    return formatMoney(code, value);
   }
 
   String? _formatBadgeLabel(String? source, String? detectedFormat) {
@@ -377,19 +338,122 @@ class _ImportDataScreenState extends State<ImportDataScreen> {
     };
   }
 
-  Widget _count(String key, int value) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 4),
+  Widget _count(String key, int value, {bool emphasize = false}) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 5),
     child: Row(
       children: [
-        Expanded(child: Text(context.tr(key))),
+        Expanded(
+          child: Text(
+            context.tr(key),
+            style: TextStyle(
+              color: emphasize
+                  ? ShellStyles.textPrimary(context)
+                  : ShellStyles.textSecondary(context),
+              fontSize: 13.5,
+              fontWeight: emphasize ? FontWeight.w600 : FontWeight.w500,
+            ),
+          ),
+        ),
         const SizedBox(width: 12),
         Text(
           MaterialLocalizations.of(context).formatDecimal(value),
-          style: const TextStyle(fontWeight: FontWeight.w700),
+          style: TextStyle(
+            color: emphasize
+                ? ShellStyles.textPrimary(context)
+                : ShellStyles.textSecondary(context),
+            fontSize: 14,
+            fontWeight: FontWeight.w700,
+          ),
         ),
       ],
     ),
   );
+
+  Widget _sampleRow(
+    BuildContext context,
+    _SelectedImport selection,
+    Map<String, dynamic> sample,
+  ) {
+    final accentTone = ShellStyles.accentTone(context);
+    final description = sample['description'] as String?;
+    final category = selection.categoryName(sample['category_uid']);
+    final formattedDate = formatLocalizedDayMonthYear(
+      context,
+      _localNoon(sample['day'] as String),
+    );
+    final formattedAmount = _amount(
+      sample['currency'] as String,
+      sample['amount'],
+    );
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  description?.isNotEmpty == true ? description! : '—',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: ShellStyles.textPrimary(context),
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      formattedDate,
+                      style: TextStyle(
+                        color: ShellStyles.textMuted(context),
+                        fontSize: 11.5,
+                      ),
+                    ),
+                    if (category != null)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: accentTone.container,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          category,
+                          style: TextStyle(
+                            color: accentTone.foreground,
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          Text(
+            formattedAmount,
+            style: TextStyle(
+              color: ShellStyles.textPrimary(context),
+              fontSize: 13.5,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
   Widget _preview(_SelectedImport selection) {
     final theme = Theme.of(context);
@@ -398,39 +462,100 @@ class _ImportDataScreenState extends State<ImportDataScreen> {
         ? _formatBadgeLabel(selection.source, selection.detectedFormat)
         : null;
     final accentTone = ShellStyles.accentTone(context);
+    final samples = selection.samples.cast<Map<String, dynamic>>();
     return SettingsDetailCard(
+      padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Wrap(
-            spacing: 8,
-            runSpacing: 6,
-            crossAxisAlignment: WrapCrossAlignment.center,
+          Row(
             children: [
-              Text(selection.name, style: theme.textTheme.titleMedium),
-              if (formatBadge != null)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: accentTone.container,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: accentTone.border),
-                  ),
-                  child: Text(
-                    formatBadge,
-                    style: TextStyle(
-                      color: accentTone.foreground,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
+              Container(
+                width: 36,
+                height: 36,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: accentTone.container,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: accentTone.border),
                 ),
+                child: Icon(
+                  AppIcons.document,
+                  size: 18,
+                  color: accentTone.foreground,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      selection.name,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    if (formatBadge != null)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 9,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: accentTone.container,
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(color: accentTone.border),
+                        ),
+                        child: Text(
+                          formatBadge,
+                          style: TextStyle(
+                            color: accentTone.foreground,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
             ],
           ),
-          _count('data_import_new_count', selection.newExpenses),
+          if (selection.external && selection.totals.isNotEmpty) ...[
+            const SizedBox(height: 14),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final total in selection.totals.entries)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 7,
+                    ),
+                    decoration: BoxDecoration(
+                      color: ShellStyles.surfaceAlt(context),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: ShellStyles.border(context)),
+                    ),
+                    child: Text(
+                      _amount(total.key, total.value),
+                      style: TextStyle(
+                        color: ShellStyles.textPrimary(context),
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ],
+          const SizedBox(height: 14),
+          Divider(height: 1, color: ShellStyles.border(context)),
+          const SizedBox(height: 8),
+          _count('data_import_new_count', selection.newExpenses, emphasize: true),
           if (selection.external) ...[
             _count('data_import_prev_count', selection.alreadyImported),
             _count('data_import_ignored_count', selection.skipped),
@@ -444,37 +569,132 @@ class _ImportDataScreenState extends State<ImportDataScreen> {
                 'data_import_uncategorized_count',
                 selection.uncategorizedCount,
               ),
+            const SizedBox(height: 6),
             Text(
               context.tr('data_import_expenses_only'),
-              style: theme.textTheme.bodySmall,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: ShellStyles.textMuted(context),
+              ),
             ),
-            for (final total in selection.totals.entries)
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Text(
-                  _amount(total.key, total.value),
-                  style: theme.textTheme.titleMedium,
-                ),
-              ),
-            for (final sample in selection.samples.cast<Map<String, dynamic>>())
-              Padding(
-                padding: const EdgeInsets.only(top: 12),
-                child: Text(
-                  [
-                    if (sample['description'] case final String text) text,
-                    if (selection.categoryName(sample['category_uid'])
-                        case final String category)
-                      category,
-                    formatLocalizedDayMonthYear(
-                      context,
-                      _localNoon(sample['day'] as String),
-                    ),
-                    _amount(sample['currency'] as String, sample['amount']),
-                  ].join(' · '),
-                ),
-              ),
+            if (samples.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Divider(height: 1, color: ShellStyles.border(context)),
+              for (var i = 0; i < samples.length; i++) ...[
+                _sampleRow(context, selection, samples[i]),
+                if (i + 1 < samples.length)
+                  Divider(height: 1, color: ShellStyles.border(context)),
+              ],
+            ],
           ],
         ],
+      ),
+    );
+  }
+
+  Widget _buildUploadCard(BuildContext context) {
+    final accentTone = ShellStyles.accentTone(context);
+    final extensions = [
+      for (final format in _ImportFormat.values) ...format.extensions,
+    ];
+    return SettingsDetailCard(
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Center(
+            child: Container(
+              width: 52,
+              height: 52,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: accentTone.container,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: accentTone.border),
+              ),
+              child: Icon(
+                AppIcons.importData,
+                size: 24,
+                color: accentTone.foreground,
+              ),
+            ),
+          ),
+          const SizedBox(height: 14),
+          Text(
+            context.tr('data_import_before_preview'),
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: ShellStyles.textSecondary(context),
+              fontSize: 13.5,
+              height: 1.4,
+            ),
+          ),
+          const SizedBox(height: 14),
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final ext in extensions)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: ShellStyles.surfaceAlt(context),
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(color: ShellStyles.border(context)),
+                  ),
+                  child: Text(
+                    ext,
+                    style: TextStyle(
+                      color: ShellStyles.textSecondary(context),
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 18),
+          FilledButton.icon(
+            onPressed: _busy ? null : _pickFile,
+            style: FilledButton.styleFrom(
+              minimumSize: const Size.fromHeight(48),
+            ),
+            icon: const Icon(AppIcons.importData, size: 18),
+            label: Text(context.tr('data_import_choose')),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAiCategorizeCard(BuildContext context) {
+    final accentTone = ShellStyles.accentTone(context);
+    return SettingsDetailCard(
+      padding: EdgeInsets.zero,
+      child: SettingsToggleRow(
+        switchKey: const ValueKey('data-import-ai-categorize-toggle'),
+        leading: Container(
+          width: 34,
+          height: 34,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: accentTone.container,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Icon(
+            AppIcons.sparkles,
+            size: 17,
+            color: accentTone.foreground,
+          ),
+        ),
+        title: context.tr('data_import_ai_categorize_title'),
+        subtitle: context.tr('data_import_ai_categorize_subtitle'),
+        value: _autoCategorize,
+        enabled: !_busy,
+        onChanged: _toggleAutoCategorize,
       ),
     );
   }
@@ -492,91 +712,9 @@ class _ImportDataScreenState extends State<ImportDataScreen> {
             child: ListView(
               padding: const EdgeInsets.all(16),
               children: [
-                SettingsDetailCard(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Text(context.tr('data_import_before_preview')),
-                      const SizedBox(height: 8),
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
-                        children: [
-                          for (final format in _ImportFormat.values)
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 4,
-                              ),
-                              decoration: BoxDecoration(
-                                color: ShellStyles.surfaceAlt(context),
-                                borderRadius: BorderRadius.circular(8),
-                                border: Border.all(
-                                  color: ShellStyles.border(context),
-                                ),
-                              ),
-                              child: Text(
-                                '${format.displayName(context)} · ${format.extensionLabel}',
-                                style: TextStyle(
-                                  color: ShellStyles.textSecondary(context),
-                                  fontSize: 11.5,
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        context.tr('data_import_backup_processing'),
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                      const SizedBox(height: 10),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  context.tr('data_import_ai_categorize_title'),
-                                  style: TextStyle(
-                                    color: ShellStyles.textPrimary(context),
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  context.tr(
-                                    'data_import_ai_categorize_subtitle',
-                                  ),
-                                  style: TextStyle(
-                                    color: ShellStyles.textMuted(context),
-                                    fontSize: 11.5,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Switch.adaptive(
-                            key: const ValueKey(
-                              'data-import-ai-categorize-toggle',
-                            ),
-                            value: _autoCategorize,
-                            onChanged: _busy ? null : _toggleAutoCategorize,
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      OutlinedButton.icon(
-                        onPressed: _busy ? null : _pickFile,
-                        icon: const Icon(AppIcons.importData),
-                        label: Text(context.tr('data_import_choose')),
-                      ),
-                    ],
-                  ),
-                ),
+                _buildUploadCard(context),
+                const SizedBox(height: 12),
+                _buildAiCategorizeCard(context),
                 if (_busy) ...[
                   const SizedBox(height: 16),
                   const LinearProgressIndicator(),
@@ -584,9 +722,21 @@ class _ImportDataScreenState extends State<ImportDataScreen> {
                 if (error != null) ...[
                   const SizedBox(height: 16),
                   SettingsDetailCard(
-                    child: Text(
-                      error,
-                      style: TextStyle(color: ShellStyles.error(context)),
+                    child: Row(
+                      children: [
+                        Icon(
+                          AppIcons.info,
+                          size: 18,
+                          color: ShellStyles.error(context),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            error,
+                            style: TextStyle(color: ShellStyles.error(context)),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ],
@@ -597,10 +747,29 @@ class _ImportDataScreenState extends State<ImportDataScreen> {
                 if (result != null) ...[
                   const SizedBox(height: 16),
                   SettingsDetailCard(
+                    padding: const EdgeInsets.all(16),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(context.tr('tools_import_success')),
+                        Row(
+                          children: [
+                            Icon(
+                              AppIcons.checkCircle,
+                              size: 18,
+                              color: ShellStyles.success(context),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                context.tr('tools_import_success'),
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
                         if (result['imported'] case final int count)
                           _count('data_import_added_count', count),
                         if (result['already_imported'] case final int count)
@@ -618,6 +787,9 @@ class _ImportDataScreenState extends State<ImportDataScreen> {
               child: SizedBox(
                 width: double.infinity,
                 child: FilledButton(
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(48),
+                  ),
                   onPressed:
                       _busy || selection.external && selection.newExpenses <= 0
                       ? null

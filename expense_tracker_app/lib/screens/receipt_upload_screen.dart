@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
@@ -240,6 +241,57 @@ class _ReceiptUploadScreenState extends State<ReceiptUploadScreen> {
     }
   }
 
+  Future<void> _pickPdfReceipt() async {
+    if (_isBusy) return;
+
+    try {
+      final picked = await FilePicker.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: const ['pdf'],
+        withData: false,
+      );
+      if (!mounted || picked == null || picked.files.isEmpty) return;
+      final file = picked.files.single;
+      final filePath = file.path ?? '';
+      final fileBytes = file.bytes;
+      if (filePath.isEmpty && fileBytes == null) {
+        throw const ReceiptUploadValidationException(
+          'The selected receipt file could not be read. Please choose another PDF.',
+        );
+      }
+      final fileSizeBytes = fileBytes != null
+          ? fileBytes.length
+          : await File(filePath).length();
+      // Validate extension & file size immediately before showing preview.
+      prepareReceiptUpload(
+        filename: file.name,
+        fileSizeBytes: fileSizeBytes,
+      );
+      if (!mounted) return;
+      _replaceSelection(
+        ReceiptImageSelection.fromPickedPdf(
+          filePath: filePath,
+          originalFilename: file.name,
+          fileSizeBytes: fileSizeBytes,
+          fileBytes: fileBytes,
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _error = formatReceiptUploadError(error);
+      });
+    }
+  }
+
+  String _formatFileSize(int bytes) {
+    if (bytes >= 1024 * 1024) {
+      return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+    }
+    final kb = (bytes / 1024).ceil();
+    return '$kb KB';
+  }
+
   Future<void> _startUpload() async {
     if (!canStartReceiptUpload(
       hasPickedFile: _selection != null,
@@ -257,9 +309,17 @@ class _ReceiptUploadScreenState extends State<ReceiptUploadScreen> {
     });
 
     try {
-      final uploadFile = File(selection.uploadImagePath);
       final filename = selection.uploadFilename;
-      final fileSizeBytes = await uploadFile.length();
+      final Uint8List fileBytes;
+      final int fileSizeBytes;
+      if (selection.uploadBytes != null) {
+        fileBytes = selection.uploadBytes!;
+        fileSizeBytes = fileBytes.length;
+      } else {
+        final uploadFile = File(selection.uploadImagePath);
+        fileSizeBytes = await uploadFile.length();
+        fileBytes = await uploadFile.readAsBytes();
+      }
       final upload = prepareReceiptUpload(
         filename: filename,
         fileSizeBytes: fileSizeBytes,
@@ -279,7 +339,6 @@ class _ReceiptUploadScreenState extends State<ReceiptUploadScreen> {
 
       setState(() => _progress = 0.3);
 
-      final fileBytes = await uploadFile.readAsBytes();
       await ApiClient.uploadToPresignedUrl(
         uploadUrl: uploadUrl,
         fileBytes: fileBytes,
@@ -560,6 +619,84 @@ class _ReceiptUploadScreenState extends State<ReceiptUploadScreen> {
                         ],
                       ),
                     )
+                  : _selection!.isPdf
+                  ? Padding(
+                      padding: EdgeInsets.all(
+                        ShellStyles.scaled(context, 24, min: 20, max: 28),
+                      ),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Container(
+                            width: ShellStyles.scaled(
+                              context,
+                              64,
+                              min: 56,
+                              max: 70,
+                            ),
+                            height: ShellStyles.scaled(
+                              context,
+                              64,
+                              min: 56,
+                              max: 70,
+                            ),
+                            alignment: Alignment.center,
+                            decoration: ShellStyles.iconBadgeDecoration(
+                              context,
+                              color: ShellStyles.accentTone(context).container,
+                              radius: ShellStyles.scaled(
+                                context,
+                                20,
+                                min: 18,
+                                max: 22,
+                              ),
+                            ),
+                            child: Icon(
+                              AppIcons.document,
+                              size: ShellStyles.scaled(
+                                context,
+                                30,
+                                min: 26,
+                                max: 32,
+                              ),
+                              color: ShellStyles.accentTone(context).foreground,
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+                          Text(
+                            _selection!.displayFilename ??
+                                _selection!.uploadFilename,
+                            textAlign: TextAlign.center,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: ShellStyles.textPrimary(context),
+                              fontSize: ShellStyles.scaled(
+                                context,
+                                15,
+                                min: 14,
+                                max: 17,
+                              ),
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            'PDF · ${_formatFileSize(_selection!.uploadFileSizeBytes)}',
+                            style: TextStyle(
+                              color: ShellStyles.textMuted(context),
+                              fontSize: ShellStyles.scaled(
+                                context,
+                                12.5,
+                                min: 11.5,
+                                max: 13.5,
+                              ),
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    )
                   : Image.file(
                       File(_selection!.previewImagePath),
                       fit: BoxFit.cover,
@@ -832,19 +969,45 @@ class _ReceiptUploadScreenState extends State<ReceiptUploadScreen> {
                   label: Text(context.tr('upload_camera')),
                 ),
                 const SizedBox(height: 10),
-              ],
-              if (_scanner.isSupported)
-                OutlinedButton.icon(
-                  onPressed: _pickGalleryImage,
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: Size.fromHeight(
-                      ShellStyles.minTapTarget(context),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: _pickGalleryImage,
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: Size.fromHeight(
+                            ShellStyles.minTapTarget(context),
+                          ),
+                        ),
+                        icon: const Icon(AppIcons.images),
+                        label: Text(
+                          context.tr('upload_gallery'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
                     ),
-                  ),
-                  icon: const Icon(AppIcons.images),
-                  label: Text(context.tr('upload_gallery')),
-                )
-              else
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        key: const ValueKey('upload-pdf-button'),
+                        onPressed: _pickPdfReceipt,
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: Size.fromHeight(
+                            ShellStyles.minTapTarget(context),
+                          ),
+                        ),
+                        icon: const Icon(AppIcons.document),
+                        label: Text(
+                          context.tr('upload_pdf'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ] else ...[
                 FilledButton.icon(
                   onPressed: _pickGalleryImage,
                   style: FilledButton.styleFrom(
@@ -855,6 +1018,19 @@ class _ReceiptUploadScreenState extends State<ReceiptUploadScreen> {
                   icon: const Icon(AppIcons.images),
                   label: Text(context.tr('upload_gallery')),
                 ),
+                const SizedBox(height: 10),
+                OutlinedButton.icon(
+                  key: const ValueKey('upload-pdf-button'),
+                  onPressed: _pickPdfReceipt,
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: Size.fromHeight(
+                      ShellStyles.minTapTarget(context),
+                    ),
+                  ),
+                  icon: const Icon(AppIcons.document),
+                  label: Text(context.tr('upload_pdf')),
+                ),
+              ],
             ] else ...[
               FilledButton.icon(
                 onPressed:
@@ -885,10 +1061,14 @@ class _ReceiptUploadScreenState extends State<ReceiptUploadScreen> {
                           ),
                         ),
                         icon: const Icon(AppIcons.camera),
-                        label: Text(context.tr('upload_camera')),
+                        label: Text(
+                          context.tr('upload_camera'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
                     ),
-                    const SizedBox(width: 10),
+                    const SizedBox(width: 8),
                     Expanded(
                       child: OutlinedButton.icon(
                         onPressed: _pickGalleryImage,
@@ -898,21 +1078,71 @@ class _ReceiptUploadScreenState extends State<ReceiptUploadScreen> {
                           ),
                         ),
                         icon: const Icon(AppIcons.images),
-                        label: Text(context.tr('upload_gallery')),
+                        label: Text(
+                          context.tr('upload_gallery'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        key: const ValueKey('upload-pdf-button'),
+                        onPressed: _pickPdfReceipt,
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: Size.fromHeight(
+                            ShellStyles.minTapTarget(context),
+                          ),
+                        ),
+                        icon: const Icon(AppIcons.document),
+                        label: Text(
+                          context.tr('upload_pdf'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
                     ),
                   ],
                 ),
               ] else ...[
-                OutlinedButton.icon(
-                  onPressed: _pickGalleryImage,
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: Size.fromHeight(
-                      ShellStyles.minTapTarget(context),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: _pickGalleryImage,
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: Size.fromHeight(
+                            ShellStyles.minTapTarget(context),
+                          ),
+                        ),
+                        icon: const Icon(AppIcons.images),
+                        label: Text(
+                          context.tr('upload_gallery'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
                     ),
-                  ),
-                  icon: const Icon(AppIcons.images),
-                  label: Text(context.tr('upload_gallery')),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        key: const ValueKey('upload-pdf-button'),
+                        onPressed: _pickPdfReceipt,
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: Size.fromHeight(
+                            ShellStyles.minTapTarget(context),
+                          ),
+                        ),
+                        icon: const Icon(AppIcons.document),
+                        label: Text(
+                          context.tr('upload_pdf'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ],
               if (_status == 'failed') ...[
