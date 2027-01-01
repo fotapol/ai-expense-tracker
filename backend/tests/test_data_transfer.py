@@ -5,6 +5,7 @@ import uuid
 from decimal import Decimal
 
 import pytest
+from fastapi import Response
 
 from app.api.routers.data import export_data
 from app.models.shared.enums import CategoryScope
@@ -60,12 +61,15 @@ async def test_export_data_empty(monkeypatch, test_user):
         [], # items
     ])
 
+    response = Response()
     res = await _unwrap(export_data)(
         request=None,
+        response=response,
         session=session,
         current_user=test_user,
     )
-    
+
+    assert response.headers["Cache-Control"] == "no-store"
     assert res.categories == []
     assert res.transactions == []
 
@@ -108,12 +112,15 @@ async def test_export_data_with_records(monkeypatch, test_user):
         [item], # items
     ])
 
+    response = Response()
     res = await _unwrap(export_data)(
         request=None,
+        response=response,
         session=session,
         current_user=test_user,
     )
-    
+
+    assert response.headers["Cache-Control"] == "no-store"
     assert len(res.categories) == 1
     assert res.categories[0].id == cat_id
     assert res.categories[0].name == "Exported Category"

@@ -81,10 +81,12 @@ def _resolve_default_item_category_id(session: Session) -> uuid.UUID | None:
 @limiter.limit("5/minute")
 async def export_data(
     request: Request,
+    response: Response,
     session: Session = Depends(get_session),  # noqa: B008
     current_user: User = Depends(get_current_user),  # noqa: B008
 ):
     """Export user's categories and transactions as JSON."""
+    response.headers["Cache-Control"] = "no-store"
 
     can_export_unlimited = user_has_feature(session, current_user.id, PREMIUM_EXPORTS)
     date_limit = None

@@ -577,6 +577,15 @@ def test_json_import_blocks_cross_tenant_category_and_parent_idor(monkeypatch) -
             resp = client.post("/v1/data/import", json=payload)
             assert resp.status_code == 201
 
+            # Verify export sets Cache-Control: no-store
+            monkeypatch.setattr(
+                "app.api.routers.data.user_has_feature",
+                lambda *_args, **_kwargs: True,
+            )
+            export_resp = client.get("/v1/data/export")
+            assert export_resp.status_code == 200
+            assert export_resp.headers["cache-control"] == "no-store"
+
         attacker_cat = session.get(Category, attacker_child_cat_id)
         assert attacker_cat is not None
         assert attacker_cat.parent_id is None  # Victim parent link rejected
