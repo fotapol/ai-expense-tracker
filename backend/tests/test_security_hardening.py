@@ -26,6 +26,7 @@ from app.models.shared.enums import CategoryScope, ReceiptStatus
 from app.models.taxonomy.category import Category
 from app.models.taxonomy.category_hidden import UserHiddenCategory
 from app.models.transactions.transaction import Transaction
+from app.models.transactions.transaction_item import TransactionItem
 from app.models.users.user import User
 from app.services import receipt_cleanup
 from app.services.data_import import ai_categorizer, import_quota, pdf_importer
@@ -449,3 +450,146 @@ def test_orphan_receipt_cleanup_removes_stale_created_objects_and_handles_edge_c
             "receipts/completed.jpg",
         }
     engine.dispose()
+
+
+# ---------------------------------------------------------------------------
+# Cross-tenant JSON import IDOR & export cache-control tests
+# ---------------------------------------------------------------------------
+
+
+def test_json_import_blocks_cross_tenant_category_and_parent_idor(monkeypatch) -> None:
+    engine = create_engine(
+        "sqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    SQLModel.metadata.create_all(
+        engine,
+        tables=[
+            User.__table__,
+            Category.__table__,
+            Transaction.__table__,
+            TransactionItem.__table__,
+        ],
+    )
+    monkeypatch.setattr(limiter, "enabled", False)
+
+    with Session(engine) as session:
+        victim = User(auth_subject="idor-victim", default_currency="EUR")
+        attacker = User(auth_subject="idor-attacker", default_currency="EUR")
+        global_food = Category(
+            scope=CategoryScope.TRANSACTION,
+            code="FOOD",
+            name="Food",
+            user_id=None,
+            is_custom=False,
+            is_active=True,
+        )
+        global_other_item = Category(
+            scope=CategoryScope.ITEM,
+            code="OTHER",
+            name="Other",
+            user_id=None,
+            is_custom=False,
+            is_active=True,
+        )
+        session.add_all([victim, attacker, global_food, global_other_item])
+        session.flush()
+
+        victim_private_tx_cat = Category(
+            scope=CategoryScope.TRANSACTION,
+            code="VICTIM_SECRET_TX",
+            name="Victim Secret Therapy",
+            user_id=victim.id,
+            is_custom=True,
+            is_active=True,
+        )
+        victim_private_item_cat = Category(
+            scope=CategoryScope.ITEM,
+            code="VICTIM_SECRET_ITEM",
+            name="Victim Private Meds",
+            user_id=victim.id,
+            is_custom=True,
+            is_active=True,
+        )
+        session.add_all([victim_private_tx_cat, victim_private_item_cat])
+        session.commit()
+
+        app = FastAPI()
+        app.dependency_overrides[get_session] = lambda: session
+        app.dependency_overrides[get_current_user] = lambda: attacker
+        app.include_router(router)
+
+        attacker_child_cat_id = uuid.uuid4()
+        tx_idor_id = uuid.uuid4()
+        tx_valid_global_id = uuid.uuid4()
+        item_idor_id = uuid.uuid4()
+
+        payload = {
+            "version": 1,
+            "exported_at": "2026-12-30T12:00:00Z",
+            "categories": [
+                {
+                    "id": str(attacker_child_cat_id),
+                    # Attempt to parent attacker's category under victim's private category!
+                    "parent_id": str(victim_private_tx_cat.id),
+                    "name": "Attacker Child",
+                    "code": "ATTACKER_CHILD",
+                    "is_active": True,
+                    "scope": "TRANSACTION",
+                }
+            ],
+            "transactions": [
+                {
+                    "id": str(tx_idor_id),
+                    "merchant_name": "Probe",
+                    "occurred_at": "2026-12-28T12:00:00Z",
+                    "amount_total": 10.0,
+                    "currency": "EUR",
+                    # Attempt to link transaction directly to victim's private category!
+                    "category_id": str(victim_private_tx_cat.id),
+                    "items": [
+                        {
+                            "id": str(item_idor_id),
+                            "line_no": 1,
+                            "description": "Probe item",
+                            "amount": 10.0,
+                            # Attempt to link item directly to victim's private item category!
+                            "category_id": str(victim_private_item_cat.id),
+                        }
+                    ],
+                },
+                {
+                    "id": str(tx_valid_global_id),
+                    "merchant_name": "Legit Store",
+                    "occurred_at": "2026-12-29T12:00:00Z",
+                    "amount_total": 15.0,
+                    "currency": "EUR",
+                    # Global built-in category must still link normally!
+                    "category_id": str(global_food.id),
+                    "items": [],
+                },
+            ],
+        }
+
+        with TestClient(app) as client:
+            resp = client.post("/v1/data/import", json=payload)
+            assert resp.status_code == 201
+
+        attacker_cat = session.get(Category, attacker_child_cat_id)
+        assert attacker_cat is not None
+        assert attacker_cat.parent_id is None  # Victim parent link rejected
+
+        idor_tx = session.get(Transaction, tx_idor_id)
+        assert idor_tx is not None
+        assert idor_tx.category_id is None  # Victim tx category link rejected
+
+        idor_item = session.get(TransactionItem, item_idor_id)
+        assert idor_item is not None
+        assert idor_item.category_id == global_other_item.id  # Fell back safely, NOT victim cat
+
+        valid_tx = session.get(Transaction, tx_valid_global_id)
+        assert valid_tx is not None
+        assert valid_tx.category_id == global_food.id  # Built-in global category preserved
+    engine.dispose()
+

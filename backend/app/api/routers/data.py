@@ -4,6 +4,7 @@ import datetime as dt
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from sqlalchemy import or_
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, select
 from starlette.concurrency import run_in_threadpool
@@ -410,7 +411,10 @@ async def import_data(
         if external_parent_ids:
             existing_external_parent_ids = set(
                 session.exec(
-                    select(Category.id).where(Category.id.in_(list(external_parent_ids)))
+                    select(Category.id).where(
+                        Category.id.in_(list(external_parent_ids)),
+                        or_(Category.user_id.is_(None), Category.user_id == user_id),
+                    )
                 ).all()
             )
 
@@ -466,7 +470,8 @@ async def import_data(
             existing_external_category_ids = set(
                 session.exec(
                     select(Category.id).where(
-                        Category.id.in_(list(referenced_external_category_ids))
+                        Category.id.in_(list(referenced_external_category_ids)),
+                        or_(Category.user_id.is_(None), Category.user_id == user_id),
                     )
                 ).all()
             )
